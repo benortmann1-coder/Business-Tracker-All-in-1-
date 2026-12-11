@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WealthTrack: Bills &amp; Budget</title>
+<meta name="description" content="Plan every paycheck, never miss a bill. A private budget app for Android with no bank login, no ads and no tracking.">
+<link rel="icon" href="store-listing/icon-512.png">
+<style>
+  :root { --ink: #1c1917; --ink-2: #57534e; --bg: #f6f5f1; --card: #ffffff; --line: #e7e5e4; --brand: #16a34a; --brand-d: #15803d; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f5f5f4; --ink-2: #a8a29e; --bg: #12110f; --card: #1c1b19; --line: #2e2c29; --brand: #22c55e; --brand-d: #16a34a; } }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--ink); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--brand); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  nav { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
+  nav .name { font-weight: 700; font-size: 19px; }
+  nav .links { margin-left: auto; display: flex; gap: 20px; font-size: 15px; }
+  nav .links a { color: var(--ink-2); text-decoration: none; }
+  nav .links a:hover { color: var(--ink); }
+  .logo { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; padding: 40px 0 56px; }
+  .hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 18px; }
+  .hero p { font-size: 19px; color: var(--ink-2); margin: 0 0 26px; max-width: 34em; }
+  .cta { display: inline-flex; align-items: center; gap: 10px; background: var(--brand-d); color: #fff; text-decoration: none; font-weight: 600; padding: 13px 22px; border-radius: 12px; }
+  .cta:hover { background: var(--brand); }
+  .note { font-size: 14px; color: var(--ink-2); margin-top: 12px; }
+  .phone { width: 100%; max-width: 320px; justify-self: center; border-radius: 28px; border: 8px solid #1c1917; box-shadow: 0 24px 60px rgba(0,0,0,.18); display: block; }
+  .points { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 28px; padding: 0; list-style: none; }
+  .points li { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  h2 { font-size: 28px; letter-spacing: -.01em; margin: 0 0 8px; }
+  section { padding: 48px 0; border-top: 1px solid var(--line); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--ink-2); font-size: 15.5px; }
+  .shots { display: flex; gap: 16px; overflow-x: auto; padding: 20px 0 8px; scroll-snap-type: x mandatory; }
+  .shots img { height: 460px; border-radius: 16px; border: 1px solid var(--line); scroll-snap-align: start; flex: none; }
+  .pro { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 24px; }
+  .pro ul { margin: 8px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 15.5px; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--ink-2); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  .placeholder { background: #fef08a; color: #422006; padding: 0 4px; border-radius: 3px; font-weight: 600; }
+  @media (max-width: 800px) {
+    .hero { grid-template-columns: 1fr; gap: 32px; padding-top: 16px; }
+    .grid, .pro { grid-template-columns: 1fr; }
+    .shots img { height: 380px; }
+    nav .links { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <svg class="logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="0" y="0" width="108" height="108" fill="#16A34A"/><path d="M0,72 L108,48 L108,108 L0,108 Z" fill="#15803D"/><path d="M32,66 L46,52 L56,60 L74,40" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M64,36 L78,36 L78,50 Z" fill="#fff"/></svg>
+    <span class="name">WealthTrack</span>
+    <div class="links"><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#contact">Contact</a></div>
+  </nav>
+
+  <div class="hero">
+    <div>
+      <h1>Plan every paycheck. Never miss a bill.</h1>
+      <p>WealthTrack shows which bills each paycheck has to cover, what's left over, and what's coming up. No bank login and no account, and your records stay on your phone.</p>
+      <ul class="points"><li>No bank login</li><li>No ads</li><li>No tracking</li><li>Works offline</li></ul>
+      <!-- When the app is live, change href to https://play.google.com/store/apps/details?id=com.wealthtrack.app -->
+      <a class="cta" href="#contact">Coming soon to Google Play</a>
+      <div class="note">For Android phones. Free, with an optional one-time Pro upgrade.</div>
+    </div>
+    <img class="phone" src="store-listing/screenshots/03-paychecks.png" alt="WealthTrack's paycheck plan, showing which bills each paycheck covers">
+  </div>
+
+  <section id="features">
+    <h2>Built for how bills really work</h2>
+    <div class="grid">
+      <div class="card"><h3>Paycheck planner</h3><p>Every bill is matched to the paycheck before it's due. See what's left from each check and get a heads-up when one will come up short.</p></div>
+      <div class="card"><h3>Bills that handle real life</h3><p>Weekly, monthly, yearly or one-time. Pay part of a bill, pay early, skip a month, or change it from this month on.</p></div>
+      <div class="card"><h3>Reminders</h3><p>Get a reminder before a bill is due, even when the app is closed.</p></div>
+      <div class="card"><h3>See where you stand</h3><p>Income, bills paid and unpaid, what's left after bills, a 60-day cash outlook and a calendar of bills and paydays.</p></div>
+      <div class="card"><h3>Debt and goals</h3><p>Track credit cards and loans with interest and minimums, and save toward goals with a projected finish date.</p></div>
+      <div class="card"><h3>Expenses</h3><p>Track spending by category, with receipt photos, without counting card payments twice.</p></div>
+    </div>
+    <div class="shots" aria-label="Screenshots">
+      <img src="store-listing/screenshots/01-dashboard.png" alt="Dashboard">
+      <img src="store-listing/screenshots/02-bills.png" alt="Bills for the month">
+      <img src="store-listing/screenshots/04-calendar.png" alt="Calendar of bills and paydays">
+      <img src="store-listing/screenshots/05-debt.png" alt="Debt overview">
+      <img src="store-listing/screenshots/07-goals.png" alt="Savings goals">
+    </div>
+  </section>
+
+  <section id="privacy">
+    <h2>Your money stays yours</h2>
+    <div class="pro">
+      <div class="card"><h3>Private by design</h3><p>Your records are stored only on your device. WealthTrack has no servers and never sees your data. An optional PIN encrypts everything, with fingerprint unlock. Backups go to your own Google Drive if you turn them on.</p><p style="margin-top:10px"><a href="privacy/">Read the privacy policy</a></p></div>
+      <div class="card"><h3>WealthTrack Pro, one-time purchase</h3>
+        <ul>
+          <li>Automatic Google Drive backup and restore</li>
+          <li>Reports, 12-month trends and Excel / CSV export</li>
+          <li>Debt payoff planner</li>
+          <li>Smart Budget for your take-home pay</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact">
+    <h2>Questions or feedback</h2>
+    <p style="color:var(--ink-2);margin:0">Email <span class="placeholder">[YOUR CONTACT EMAIL]</span>. WealthTrack is made by an independent developer, <span class="placeholder">[YOUR NAME OR BUSINESS NAME]</span>.</p>
+  </section>
+
+  <footer>
+    <span>© 2026 <span class="placeholder">[YOUR NAME OR BUSINESS NAME]</span></span>
+    <a href="privacy/">Privacy policy</a>
+    <span>WealthTrack is for budgeting and tracking. It doesn't move money, offer loans or give financial advice.</span>
+  </footer>
+</div>
+</body>
+</html>
