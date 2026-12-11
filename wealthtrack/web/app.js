@@ -1146,15 +1146,28 @@
     const toPay = plan.bills.filter(b => b.s.remaining > 0 || b.s.status === 'skipped'), paidB = plan.bills.filter(b => !(b.s.remaining > 0 || b.s.status === 'skipped'));
     const sumOf = l => l.reduce((a, b) => a + (b.s.remaining > 0 ? b.s.remaining : b.i.amountCents), 0);
     // every paycheck from the one in use now, each with its own cost breakdown and bills
-    const ovFrom = curPc ? curPc.date : t;
-    const ovPcs = W.paychecksBetween(ovFrom, W.addDays(ovFrom, 100)).slice(0, 6);
+    // Paychecks by month: Paycheck 1, 2 (and 3 in a three-paycheck month) for the month you pick
+    const cm = curMonth(), pcM = /^\d{4}-\d{2}$/.test(ui.pcMonth || '') && ui.pcMonth >= W.addMonthKey(cm, -24) && ui.pcMonth <= W.addMonthKey(cm, 24) ? ui.pcMonth : cm;
+    try { W.ensureGenerated(W.addMonthKey(pcM, 1)); } catch (e) { console.error(e); } // bills late paychecks pay can be due next month
+    const ovPcs = W.paychecksBetween(pcM + '-01', W.monthEnd(pcM));
+    const ovPlans = ovPcs.map(p => W.paycheckPlan(p.key)).filter(Boolean);
+    const mSum = k => ovPlans.reduce((a, x) => a + x[k], 0);
+    const mLeft = mSum('remainingAfterSetAsides');
+    ui.pcMonth = pcM; const monthPick = monthSel('pcMonth', pcM);
+    const usual = incs.length === 1 ? { weekly: 4, biweekly: 2 }[incs[0].schedule] : 0; // a 3rd biweekly (5th weekly) paycheck comes only a few times a year
+    const extraNote = usual && ovPcs.length > usual ? `<div class="callout small green pc-third">${ic('info')}<div><b>${W.monthLabel(pcM)} has ${ovPcs.length} paychecks.</b> Most months have ${usual}.</div></div>` : '';
+    const monthSum = ovPlans.length ? extraNote + `<div class="pc-msum">
+      <div class="kv"><span>${ovPlans.length} paycheck${ovPlans.length === 1 ? '' : 's'}</span><b>${fmt(ovPlans.reduce((a, x) => a + x.pc.amountCents, 0))}</b></div>
+      <div class="kv"><span>Bills <span class="faint tiny">${fmt(mSum('paid'))} paid</span></span><b>−${fmt(mSum('billTotal'))}</b></div>
+      ${mSum('setAsideTotal') ? `<div class="kv"><span>Set-asides</span><b>−${fmt(mSum('setAsideTotal'))}</b></div>` : ''}
+      <div class="kv total"><span>Left for ${W.monthLabel(pcM)}</span><span class="num ${mLeft < 0 ? 'neg' : ''}">${fmt(mLeft)}</span></div></div>` : '';
     const open = new Set(Array.isArray(ui.pcOvOpen) ? ui.pcOvOpen : []);
     const ovRow = p => {
       const pl = W.paycheckPlan(p.key); if (!pl) return '';
       const l = pl.remainingAfterSetAsides, n = pl.bills.length, pn = pl.bills.filter(b => b.s.remaining === 0).length, isOpen = open.has(p.key);
       return `<div class="pc-ov${isOpen ? ' open' : ''}${p.key === plan.pc.key ? ' cur' : ''}" data-key="${p.key}">
         <button type="button" class="pc-ov-h" data-act="pcOv" data-key="${p.key}" aria-expanded="${isOpen}">
-          <span class="pc-ov-d"><b>${W.dateLabel(p.date)}</b><span class="tiny faint">${incs.length > 1 ? esc(p.income.name) + ' · ' : ''}${fmt(p.amountCents)} ${p.received ? 'received' : 'paycheck'}</span><span class="tiny faint">${n} bill${n === 1 ? '' : 's'} <b class="num">${fmt(pl.billTotal)}</b> · ${pn} paid</span></span>
+          <span class="pc-ov-d"><span class="pc-ov-no">Paycheck ${ovPcs.indexOf(p) + 1}${ovPcs.length > 1 ? ' of ' + ovPcs.length : ''}</span><b>${W.dateLabel(p.date)}</b><span class="tiny faint">${incs.length > 1 ? esc(p.income.name) + ' · ' : ''}${fmt(p.amountCents)} ${p.received ? 'received' : 'paycheck'}</span><span class="tiny faint">${n} bill${n === 1 ? '' : 's'} <b class="num">${fmt(pl.billTotal)}</b> · ${pn} paid</span></span>
           <span class="pc-ov-l"><span class="tiny faint">Left</span><b class="num ${l < 0 ? 'neg' : 'pos'}">${fmt(l)}</b></span>
           ${ic('down')}
         </button>
@@ -1201,7 +1214,8 @@
         ${paidB.length ? `<div class="pc-group paid"><div class="pc-gh"><span>Paid · ${paidB.length}</span><b class="num">${fmt(sumOf(paidB))}</b></div><div class="list pc-bills">${paidB.map(({ i, s }) => pcBillRow(i, s)).join('')}</div></div>` : ''}
         <p class="tiny faint" style="margin:10px 0 0">Tap the circle to mark a bill paid. It shows paid on the Bills tab too. Use Move to pay a bill from another paycheck.</p>` : `<div class="empty"><b>Nothing assigned</b>No bills come out of this paycheck.</div>`}
       </section>
-      ${ovPcs.length > 1 ? `<section class="section pc-overview">${sectionH('Every paycheck', 'Next ' + ovPcs.length)}<p class="small muted" style="margin:0 0 10px">Tap a paycheck to see its cost breakdown and the bills it pays.</p>${ovPcs.map(ovRow).join('')}</section>` : ''}
+      <section class="section pc-overview">${sectionH('Paychecks by month', W.monthLabel(pcM))}${monthPick}${monthSum}
+        ${ovPcs.length ? `<p class="small muted" style="margin:12px 0 10px">Tap a paycheck to see its cost breakdown and the bills it pays.</p>${ovPcs.map(ovRow).join('')}` : `<div class="empty"><b>No paychecks in ${W.monthLabel(pcM)}</b>None of your jobs pays in this month.</div>`}</section>
       ${unassigned.length ? `<section class="section">${sectionH('Not on any paycheck', W.monthLabel(mk))}${unassigned.map(i => `<div class="kv"><span>${esc(i.name)} <span class="faint tiny">· due ${W.shortDate(i.dueDate)}</span></span><span class="row" style="gap:10px"><b class="num">${fmt(i.amountCents)}</b><button class="btn sm" data-act="assign" data-id="${i.id}">Assign</button></span></div>`).join('')}</section>` : ''}
       <div class="grid g2 pc-lists" style="margin-top:30px;gap:36px">
         <section class="section">${sectionH('Jobs & income', 'Add job', 'data-act="addIncome" href="#"')}
