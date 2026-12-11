@@ -47,7 +47,7 @@ Make sure the `WT_KEYSTORE_B64` and `WT_KEYSTORE_PASSWORD` secrets are set (they
 
 ## 4. Create the app in Play Console
 
-1. **Create app** → name, default language English (US), **App**, **Free** (Free is correct even with an in-app purchase. A free app can never be switched to paid later, and that's fine here).
+1. **Create app** → name, default language English (US), **App**, **Free** (Free is correct even with an in-app subscription. A free app can never be switched to paid later, and that's fine here).
 2. Accept the declarations.
 
 ### Play App Signing
@@ -101,18 +101,30 @@ Copy from `store-listing/listing.md`:
 
 The screenshots use made-up sample data. Regenerate them after UI changes with `node wealthtrack/store-listing/make-assets.js`.
 
-## 7. Set up the Pro upgrade (Monetize → Products → In-app products)
+## 7. Set up the Pro subscription (Monetize → Products → Subscriptions)
 
-You can only create products after a build that includes Google Play Billing has been uploaded (any testing track counts), and after a payments profile is linked.
+Pro is **one auto-renewing subscription with two base plans**: **US $3.99 a month** or **US $29.99 a year** (the yearly plan is about 37% less than 12 monthly payments). You can only create products after a build that includes Google Play Billing has been uploaded (any testing track counts), and after a payments profile is linked.
 
 1. **Monetize → Monetization setup**: link or create the **payments profile** (this is where the address from step 0 comes from) and set up payouts.
-2. **Products → In-app products → Create product**:
-   - Product ID: **`wealthtrack_pro`** (must match the app exactly; can never be reused)
+2. **Products → Subscriptions → Create subscription**:
+   - Product ID: **`wealthtrack_pro_sub`** (must match `SUB_PRODUCT_ID` in `ProBilling.java` exactly; a product ID can never be reused or changed). Don't use `wealthtrack_pro`: that was the old one-time product, and a one-time product's ID can't be reused for a subscription.
    - Name: `WealthTrack Pro`
-   - Description: e.g. `Unlock Google Drive backup, Reports and Excel export, the debt payoff planner and Smart Budget. One-time purchase.`
-   - **YOU:** price (set the US price and let Google convert the rest)
-   - **Activate** it.
-3. **Test Pro for free:** **Settings (gear, left menu) → License testing** → add your Gmail (and anyone helping you test) → response **RESPOND_NORMALLY**. License testers see test cards in the purchase sheet ("Test card, always approves") and are never charged. Purchases only work in a copy installed **from Google Play** (any test track), not your sideloaded APK.
+   - Benefits / description: e.g. `Google Drive backup, Reports and Excel export, the debt payoff planner and Smart Budget.`
+3. **Add the monthly base plan**:
+   - Base plan ID: **`monthly`** (must match `PLAN_MONTHLY` in `ProBilling.java`)
+   - Type: **Auto-renewing**, billing period **Monthly** (every 1 month)
+   - Price: **US $3.99**. Set the US price and let Google Play convert it for other countries. The app never has a price written in it: it shows whatever Google Play returns.
+   - Grace period / account hold: the defaults are fine. Pro turns off by itself once Google Play stops returning the subscription.
+   - **Activate** the base plan.
+4. **Add the yearly base plan** on the same subscription:
+   - Base plan ID: **`yearly`** (must match `PLAN_YEARLY` in `ProBilling.java`)
+   - Type: **Auto-renewing**, billing period **Yearly** (every 1 year)
+   - Price: **US $29.99**, and let Google Play convert it for other countries.
+   - **Activate** the base plan.
+   - The app's "Save X%" badge on Yearly is worked out from the two prices Google Play returns, so it stays right in every country and if you change a price.
+5. Optional **free trial offer** on either base plan (e.g. 7 days, eligibility "New customer acquisition"). The app picks it up automatically and shows the trial length and the price after it.
+6. Subscribers switch between monthly and yearly on Google Play's own page (Settings → WealthTrack Pro → Manage subscription). There's no in-app plan switch. Either plan, while active, turns Pro on.
+7. **Test Pro for free:** **Settings (gear, left menu) → License testing** → add your Gmail (and anyone helping you test) → response **RESPOND_NORMALLY**. License testers see test cards in the purchase sheet ("Test card, always approves") and are never charged. **Test subscriptions renew fast** (a monthly plan every 5 minutes, a yearly plan every 30 minutes) and end by themselves after 6 renewals, so you can check that Pro turns off again after cancelling. Subscribing only works in a copy installed **from Google Play** (any test track), not your sideloaded APK. Settings → WealthTrack Pro → Manage subscription opens Google Play's page to cancel or switch plans.
 
 ## 8. Closed test: 12 testers for 14 days (personal accounts)
 

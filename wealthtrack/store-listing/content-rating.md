@@ -14,7 +14,7 @@ Play Console → Policy → App content → **Content rating** → Start questio
 | Gambling, simulated gambling | No | Tracks money; no betting or prizes |
 | Users can interact or exchange content with each other | **No** | No chat, no sharing between users. Exports go where the user sends them. |
 | Shares the user's location with other users | No | Address suggestions don't share anything with other users |
-| Allows users to buy digital goods | **Yes** | One-time in-app purchase: WealthTrack Pro |
+| Allows users to buy digital goods | **Yes** | In-app subscription: WealthTrack Pro (monthly or yearly) |
 | Unrestricted internet / web browser | No | The app's screens can't browse the web; links open in the phone's own browser |
 | Fear, horror, hate speech, discrimination | No | |
 

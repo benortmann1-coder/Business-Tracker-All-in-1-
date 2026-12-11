@@ -68,11 +68,11 @@ Each install keeps its own data. The Android app, Chrome on your laptop and Safa
 - **Accounts.** Several separate accounts on one device (Settings → Personal info → WealthTrack account). Each has its own data, PIN, reminders, widgets and Google Drive backup file (`WealthTrack-backup-<id>.json`; the first account keeps `WealthTrack-backup.json`). Sign out to get the account picker; a new account opens blank, like a fresh install. Fingerprint unlock stays with the first account. Code: `web/accounts.js`.
   - **Preview as a free user** (Settings → WealthTrack Pro, only in the Drive APK and browser): locks the Pro features in that account so you can see what a free Google Play user gets.
 
-- **WealthTrack Pro** (one-time Google Play purchase, product ID `wealthtrack_pro`).
+- **WealthTrack Pro** (auto-renewing Google Play subscription, product ID `wealthtrack_pro_sub`, with two base plans: `monthly`, US $3.99 a month, and `yearly`, US $29.99 a year; prices come from Google Play, never from the code, and the yearly "Save X%" badge is computed from the two prices Play returns). An active subscription on either plan is Pro; subscribers switch plans on Google Play's manage page. Anyone who bought the old one-time test product `wealthtrack_pro` stays Pro. When a subscription is cancelled Pro stays on until the paid period ends, then turns off.
   - Pro adds: automatic Google Drive backup, Reports, Excel/CSV export, the debt payoff planner, Smart Budget, custom reminders, home-screen widgets and color themes. Bills, paychecks, expenses, debts, goals, calendar, history and file backup/restore stay free.
   - Locked features never hide or delete data. Restoring an existing Drive backup is always free.
   - Only the Google Play build enforces Pro (`./gradlew bundleRelease -PplayBuild=true`, which CI uses for the `.aab`). The Drive APK and the browser version have everything unlocked, because Play Billing only works for apps installed from Google Play.
-  - Code: `web/pro.js` (the single `isPro()` answer), `android/.../ProBilling.java` (Play Billing Library 8). Settings → WealthTrack Pro has Upgrade and Restore purchase.
+  - Code: `web/pro.js` (the single `isPro()` answer), `android/.../ProBilling.java` (Play Billing Library 8). The upgrade dialog lets you pick Monthly or Yearly. Settings → WealthTrack Pro has Subscribe, Restore subscription and, for subscribers, Manage subscription (opens Google Play's subscriptions page to cancel or switch plans).
 
 ### Not double counting
 

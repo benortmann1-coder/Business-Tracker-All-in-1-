@@ -21,6 +21,7 @@
   // Shared with the separate feature files (themes.js, reminders, widgets): one Pro answer, one upgrade dialog.
   window.WT_isPro = isPro;
   window.WT_proDialog = f => proDialog(f);
+  const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/privacy/'; // also in the Play listing
   const APP_VERSION = '1.9.7'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
@@ -2802,7 +2803,8 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       about: () => group('about', 'About', 'WealthTrack keeps your money records on this device. There are no ads and no bank logins.',
         srow('Version', '', `<span class="small">${Bridge && Bridge.appVersion ? 'App ' + esc(Bridge.appVersion()) : 'Version ' + APP_VERSION + ' for web'}</span>`) +
         srow('Bills scheduled through', '', `<span class="small">${W.monthLabel(s.generatedThrough || curMonth())}</span>`) +
-        srow('Your privacy', 'Your data is stored only on this device' + (GD.supported() ? ', plus your own Google Drive if you sign in with Google' : '') + '. WealthTrack has no servers and never sees your records.', '')),
+        srow('Your privacy', 'Your data is stored only on this device' + (GD.supported() ? ', plus your own Google Drive if you sign in with Google' : '') + '. WealthTrack has no servers and never sees your records.', '') +
+        srow('Privacy policy', 'What stays on your device, what leaves it, and how to delete it.', `<a class="btn sm ghost" href="${PRIVACY_URL}" target="_blank" rel="noopener">${ic('info')}Read the policy</a>`)),
     };
     return head + `<div class="fade-in">${pages[sec]()}</div>`;
   }
@@ -2963,40 +2965,91 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     return `<div class="topbar"><div><h1>${esc(r[1])}</h1><div class="sub">Part of WealthTrack Pro.</div></div></div>
       <div class="fade-in"><div class="card pro-lock pro-page"><div class="pro-badge">${ic('star')}</div><h2>${esc(f[1])}</h2><p class="muted">${esc(f[2])} Your records are all still here; Pro just opens this page.</p>${proBtn(route, 'See WealthTrack Pro')}</div></div>`;
   }
+  // Pro is a Google Play subscription with a monthly and a yearly plan. Prices always come from Google Play
+  // (never written here); Play's subscription rules want the price and billing period, auto-renewal, how to
+  // cancel, and any free trial (its length and the price after) shown before the user subscribes.
+  const PRO_CANCEL = 'Google Play → Profile → Payments &amp; subscriptions → Subscriptions';
+  const PRO_UNIT = { monthly: 'month', yearly: 'year' };
+  const proPlan = p => p === 'yearly' ? 'yearly' : 'monthly';
+  function proTerms(plan) {
+    plan = proPlan(plan); const unit = PRO_UNIT[plan];
+    const price = PRO.price(plan), trial = PRO.trial(plan);
+    const per = price ? `<b>${esc(price)} per ${unit}</b>` : `the ${plan} price Google Play shows before you confirm`;
+    return `<div class="pro-terms tiny muted" data-pro-terms data-plan="${plan}" aria-live="polite">
+      <p style="margin:0 0 6px">${trial ? `<b>${esc(trial)} free trial</b>, then ${per}.` : `${plan === 'yearly' ? 'Yearly' : 'Monthly'} subscription: ${per}.`} Billed through Google Play. <b>Renews automatically every ${unit} until you cancel.</b>${trial ? ' Cancel before the trial ends and you won\'t be charged.' : ''}</p>
+      <p style="margin:0">Cancel any time in ${PRO_CANCEL}. Pro stays on until the end of the ${unit} you've paid for. No ads, and your data still never leaves your phone.</p></div>`;
+  }
+  // plain text (it goes into the button with textContent when the plan changes)
+  function proSubmitLabel(plan) {
+    plan = proPlan(plan); const price = PRO.price(plan);
+    return PRO.trial(plan) ? 'Start free trial' : 'Subscribe' + (price ? ' · ' + price + '/' + PRO_UNIT[plan] : '');
+  }
+  // Monthly / Yearly choice. "Save X%" only when Google Play has given both prices.
+  function proPlans(sel) {
+    const save = PRO.savePercent();
+    const card = (plan, name) => {
+      const price = PRO.price(plan), trial = PRO.trial(plan), on = sel === plan;
+      return `<label class="pro-plan${on ? ' on' : ''}"><input type="radio" name="plan" value="${plan}" ${on ? 'checked' : ''}>
+        <span class="pro-plan-t"><b>${name}</b>${plan === 'yearly' && save ? `<span class="pill pro-save" data-pro-save>Save ${save}%</span>` : ''}</span>
+        <span class="pro-plan-p">${price ? esc(price) + ' per ' + PRO_UNIT[plan] : 'Price shown in Google Play'}</span>
+        ${trial ? `<span class="tiny muted">${esc(trial)} free trial</span>` : ''}</label>`;
+    };
+    return `<div class="pro-plans" role="radiogroup" aria-label="Choose a plan">${card('monthly', 'Monthly')}${card('yearly', 'Yearly')}</div>`;
+  }
   function proDialog(f) {
     if (PRO.isPro()) { toast('You already have every WealthTrack feature.'); return; }
-    const x = PRO_FEAT[f]; const price = PRO.price();
+    const x = PRO_FEAT[f];
     const pending = PRO.status() === 'pending';
+    const plan = 'monthly';
     proDialog.open = modal({
       title: 'WealthTrack Pro',
-      submit: pending ? 'Purchase pending…' : 'Upgrade' + (price ? ' for ' + esc(price) : ''),
-      body: `${x ? `<p class="muted" style="margin-top:0"><b>${esc(x[1])}</b> is part of Pro.</p>` : ''}<p class="small muted" style="margin-top:0">One purchase, yours for good. No subscription, no ads, and your data still never leaves your phone.</p>${proList()}
+      submit: pending ? 'Payment pending…' : esc(proSubmitLabel(plan)),
+      body: `${x ? `<p class="muted" style="margin-top:0"><b>${esc(x[1])}</b> is part of Pro.</p>` : ''}${proList()}${pending ? '' : proPlans(plan)}${proTerms(plan)}
         ${pending ? '<div class="callout">Google Play is still processing your payment. Pro turns on by itself once it goes through.</div>' : ''}
-        ${PRO.status() === 'preview' ? '<p class="tiny warn">Preview only: this copy isn\'t from Google Play, so it can\'t take payments. Turn off "Preview as a free user" in Settings → WealthTrack Pro to unlock everything again.</p>' : !PRO.canBuy() ? '<p class="tiny warn">Can\'t reach Google Play right now. Check your connection, then tap Upgrade to try again.</p>' : ''}`,
-      footer: `<button type="button" class="btn ghost" data-act="proRestore">Restore purchase</button><button type="button" class="btn" data-close>Not now</button><button class="btn primary" type="submit" ${pending ? 'disabled' : ''}>${pending ? 'Purchase pending…' : 'Upgrade' + (price ? ' · ' + esc(price) : '')}</button>`,
-      onSubmit: () => { if (PRO.status() === 'preview') { toast('Purchases work in the Google Play version. This is a preview.'); return; } AUTH.external = Date.now(); PRO.buy(); return false; }, // stays open: the 'wtpro' event closes it
+        ${PRO.status() === 'preview' ? '<p class="tiny warn">Preview only: this copy isn\'t from Google Play, so it can\'t take payments. Turn off "Preview as a free user" in Settings → WealthTrack Pro to unlock everything again.</p>' : !PRO.canBuy() ? '<p class="tiny warn">Can\'t reach Google Play right now. Check your connection, then tap Subscribe to try again.</p>' : ''}`,
+      footer: `<button type="button" class="btn ghost" data-act="proRestore">Restore subscription</button><button type="button" class="btn" data-close>Not now</button><button class="btn primary" type="submit" ${pending ? 'disabled' : ''}>${pending ? 'Payment pending…' : esc(proSubmitLabel(plan))}</button>`,
+      onMount: form => {
+        form.addEventListener('change', e => {
+          if (!e.target || e.target.name !== 'plan') return;
+          const p = proPlan(e.target.value);
+          $$('.pro-plan', form).forEach(l => l.classList.toggle('on', !!l.querySelector('input:checked')));
+          const t = form.querySelector('[data-pro-terms]'); if (t) t.outerHTML = proTerms(p);
+          const b = form.querySelector('button[type=submit]'); if (b && !b.disabled) b.textContent = proSubmitLabel(p);
+        });
+      },
+      onSubmit: d => { if (PRO.status() === 'preview') { toast('Purchases work in the Google Play version. This is a preview.'); return; } AUTH.external = Date.now(); PRO.buy(proPlan(d && d.plan)); return false; }, // stays open: the 'wtpro' event closes it
     });
   }
-  function proRestore() { toast('Checking Google Play for your purchase…'); PRO.restore(); }
+  function proRestore() { toast('Checking Google Play for your subscription…'); PRO.restore(); }
   function proSettings(group, srow) {
-    const st = PRO.status(); const price = PRO.price();
+    const st = PRO.status();
+    const manage = st === 'owned' ? PRO.manageUrl() : ''; // Play build, active subscription only
+    // which plan a subscriber is on can't be read reliably on the phone (they can switch on Google Play's page), so it isn't named
+    const planText = plan => { const price = PRO.price(plan), trial = PRO.trial(plan); return price ? (trial ? esc(trial) + ' free trial, then ' : '') + esc(price) + ' per ' + PRO_UNIT[plan] : ''; };
+    const offer = () => {
+      const m = planText('monthly'), y = planText('yearly'), save = PRO.savePercent();
+      return 'Monthly or yearly subscription' + (m || y ? ': ' + [m, y].filter(Boolean).join(' or ') + (m && y && save ? ` (yearly saves ${save}%)` : '') : '') + '. Renews automatically until you cancel in Google Play.';
+    };
     const head = st === 'unlocked' ? 'Every feature is unlocked in this version of WealthTrack.'
       : st === 'preview' ? '<span class="warn">Previewing as a free user.</span> Pro features show as locked, the way a new Google Play user sees them.'
-      : st === 'owned' ? '<span class="pos">Pro is on.</span> Thanks for supporting WealthTrack.'
-      : st === 'pending' ? '<span class="warn">Purchase pending.</span> Pro turns on once Google Play finishes.'
-      : 'One purchase' + (price ? ' (' + esc(price) + ')' : '') + ', yours for good. No subscription.';
+      : st === 'owned' ? (manage && !PRO.renewing() ? '<span class="pos">Pro is on</span> until the end of the period you\'ve paid for. Your subscription is cancelled and won\'t renew.'
+        : '<span class="pos">Pro is on.</span> ' + (manage ? 'Your subscription renews through Google Play. ' : '') + 'Thanks for supporting WealthTrack.')
+      : st === 'pending' ? '<span class="warn">Payment pending.</span> Pro turns on once Google Play finishes.'
+      : offer();
     return group('pro', 'WealthTrack Pro', 'Pro adds the planning, reporting and backup tools. Your bills, paychecks, expenses, debts, goals and file backups stay free.',
-      srow('Status', head, st === 'none' || st === 'preview' ? proBtn('', 'Upgrade') : st === 'pending' ? '' : `<span class="pill paid">${ic('check')}${st === 'owned' ? 'Pro' : 'Unlocked'}</span>`) +
+      srow('Status', head, st === 'none' || st === 'preview' ? proBtn('', 'Subscribe') : st === 'pending' ? '' : `<span class="pill paid">${ic('check')}${st === 'owned' ? 'Pro' : 'Unlocked'}</span>`) +
       `<div class="set-row col">${proList()}</div>` +
+      (manage ? srow('Manage subscription', 'Switch between monthly and yearly, change your payment method or cancel in Google Play. If you cancel, Pro stays on until the end of the period you\'ve paid for.', `<a class="btn sm" data-pro-manage href="${esc(manage)}" target="_blank" rel="noopener">${ic('gear')}Manage subscription</a>`) : '') +
       (!PRO.enforced() ? srow('Preview as a free user', 'For testing. Locks the Pro features in this account so you can see what a free Google Play user gets. Nothing is deleted, and you can turn it off any time.', `<span class="switch"><input type="checkbox" data-act-change="proPreview" aria-label="Preview as a free user" ${st === 'preview' ? 'checked' : ''}><span></span></span>`) : '') +
-      (PRO.enforced() ? srow('Restore purchase', 'Bought Pro before, or on another phone with the same Google account?', `<button class="btn sm" data-act="proRestore">Restore purchase</button>`) : ''));
+      (PRO.enforced() && st !== 'owned' ? srow('Subscription terms', 'Billed through Google Play every month or every year, depending on the plan you pick. Renews automatically at the end of each billing period until you cancel. Cancel any time in ' + PRO_CANCEL + '.', '') : '') +
+      (PRO.enforced() ? srow('Restore subscription', 'Subscribed before, or on another phone with the same Google account?', `<button class="btn sm" data-act="proRestore">Restore subscription</button>`) : ''));
   }
   // ProBilling.java fires window event "wtpro" with detail {op: 'purchase'|'restore'|'status', ok, owned, pending, error}
   window.addEventListener('wtpro', e => {
     const d = (e && e.detail) || {};
     if (d.owned) { if (proDialog.open) { proDialog.open.close(); proDialog.open = null; } if (d.op !== 'status') toast(d.op === 'restore' ? 'Pro restored. Everything is unlocked.' : 'Welcome to WealthTrack Pro!'); GD.dirty = true; GD.schedule(5000); }
     else if (d.pending && d.op !== 'status') toast('Payment pending. Pro turns on once Google Play finishes.');
-    else if (d.op === 'restore' && d.ok) toast('No Pro purchase found for this Google account.');
+    else if (d.op === 'restore' && d.ok) toast('No active Pro subscription found for this Google account.');
     else if (d.error && d.error !== 'cancelled' && d.op !== 'status') toast(String(d.error).slice(0, 200), { error: true });
     if (W.D) refresh();
   });
