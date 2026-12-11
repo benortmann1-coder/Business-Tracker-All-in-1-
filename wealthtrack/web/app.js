@@ -21,6 +21,7 @@
   // Shared with the separate feature files (themes.js, reminders, widgets): one Pro answer, one upgrade dialog.
   window.WT_isPro = isPro;
   window.WT_proDialog = f => proDialog(f);
+  const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/privacy/'; // also in the Play listing
   const APP_VERSION = '1.9.7'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
@@ -2802,7 +2803,8 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       about: () => group('about', 'About', 'WealthTrack keeps your money records on this device. There are no ads and no bank logins.',
         srow('Version', '', `<span class="small">${Bridge && Bridge.appVersion ? 'App ' + esc(Bridge.appVersion()) : 'Version ' + APP_VERSION + ' for web'}</span>`) +
         srow('Bills scheduled through', '', `<span class="small">${W.monthLabel(s.generatedThrough || curMonth())}</span>`) +
-        srow('Your privacy', 'Your data is stored only on this device' + (GD.supported() ? ', plus your own Google Drive if you sign in with Google' : '') + '. WealthTrack has no servers and never sees your records.', '')),
+        srow('Your privacy', 'Your data is stored only on this device' + (GD.supported() ? ', plus your own Google Drive if you sign in with Google' : '') + '. WealthTrack has no servers and never sees your records.', '') +
+        srow('Privacy policy', 'What stays on your device, what leaves it, and how to delete it.', `<a class="btn sm ghost" href="${PRIVACY_URL}" target="_blank" rel="noopener">${ic('info')}Read the policy</a>`)),
     };
     return head + `<div class="fade-in">${pages[sec]()}</div>`;
   }
