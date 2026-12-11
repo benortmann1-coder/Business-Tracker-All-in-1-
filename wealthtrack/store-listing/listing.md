@@ -53,11 +53,12 @@ EXPENSES, DEBT AND GOALS
 • Savings goals with a projected finish date.
 • No double counting: card payments and transfers to savings aren't counted as spending twice.
 
-WEALTHTRACK PRO (one-time purchase)
+WEALTHTRACK PRO (optional subscription)
 • Automatic Google Drive backup and restore
 • Reports, 12-month trends and Excel / CSV export
 • Debt payoff planner: snowball vs. avalanche, with interest saved
 • Smart Budget: a personalized plan for your take-home pay
+Pro is $3.99 a month or $29.99 a year (US prices; Google Play shows the price in your currency). It's billed through Google Play and renews automatically every month or year until you cancel. Cancel any time in Google Play → Payments & subscriptions → Subscriptions.
 
 Your data is always yours: free JSON backup and restore are included for everyone.
 

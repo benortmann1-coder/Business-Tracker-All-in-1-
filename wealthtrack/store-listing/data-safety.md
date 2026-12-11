@@ -7,7 +7,7 @@ Play Console → Policy → App content → **Data safety**. These answers come 
 - **Collected** = sent off the user's device by the app (even if it goes to the user's own cloud storage or to a service provider), unless it's processed only ephemerally or is end-to-end encrypted.
 - **Shared** = given to a third party. Data sent to a service provider that processes it for you, or transfers the user starts themselves, don't count as sharing.
 
-WealthTrack stores everything on the device. Data leaves the device in only two app features: **Google Drive backup** (optional, to the user's own Drive) and **address suggestions** (the typed street address goes to photon.komoot.io). Google Play purchases are handled by Google Play itself.
+WealthTrack stores everything on the device. Data leaves the device in only two app features: **Google Drive backup** (optional, to the user's own Drive) and **address suggestions** (the typed street address goes to photon.komoot.io). Google Play purchases and subscriptions are handled by Google Play itself.
 
 The conservative, honest answer is to declare what those two features send, as **optional**, for **app functionality**.
 
@@ -35,7 +35,7 @@ Declare these. For **each**: Collected = Yes, Shared = **No**, Processed ephemer
 
 **Do not** declare (the app never sends them): location, contacts, messages, calendar, app activity/analytics, web browsing, device or other IDs (no Advertising ID), health, audio, files and docs (other than the above), crash logs or diagnostics.
 
-**Financial info → User payment info**: **No**. Card details for the Pro purchase go to Google Play, never to the app.
+**Financial info → User payment info**: **No**. Card details for the Pro subscription go to Google Play, never to the app.
 
 ## Section 3: Security practices shown on the listing
 

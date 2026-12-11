@@ -288,10 +288,30 @@ public class WebAppBridge {
     @JavascriptInterface
     public String proPrice() { return activity.isTrustedPage() && activity.pro != null ? activity.pro.price() : ""; }
 
+    /**
+     * JSON {monthly: {price, priceMicros, currency, period, trialPeriod, trialCycles}, yearly: {...}} for the
+     * subscription's two base plans (a plan not loaded yet is left out), or "" until loaded.
+     */
     @JavascriptInterface
-    public void proPurchase() {
+    public String proOffer() { return activity.isTrustedPage() && activity.pro != null ? activity.pro.offerJson() : ""; }
+
+    /** Google Play's manage/cancel page for the Pro subscription, or "" when not subscribed. */
+    @JavascriptInterface
+    public String proManageUrl() { return activity.isTrustedPage() && activity.pro != null ? activity.pro.manageUrl() : ""; }
+
+    /** False once the subscriber has cancelled (Pro stays on until the paid period ends). */
+    @JavascriptInterface
+    public boolean proAutoRenewing() { return activity.isTrustedPage() && activity.pro != null && activity.pro.autoRenewing(); }
+
+    /** Subscribes to the monthly plan (older pages call this with no plan). */
+    @JavascriptInterface
+    public void proPurchase() { proPurchase(ProBilling.PLAN_MONTHLY); }
+
+    /** Subscribes to a base plan: "monthly" or "yearly" (anything else means monthly). */
+    @JavascriptInterface
+    public void proPurchase(String plan) {
         if (!activity.isTrustedPage() || activity.pro == null) return;
-        activity.pro.purchase();
+        activity.pro.purchase(plan);
     }
 
     @JavascriptInterface
