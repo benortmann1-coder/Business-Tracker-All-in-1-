@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.util.ArrayDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -19,6 +20,10 @@ import java.util.concurrent.Executors;
  *
  * Results never go through evaluateJavascript: the page gets a small "address" event
  * {op:'search', seq, ok, error?} and then reads the data with addressTake(seq).
+ *
+ * Rate limits (enforced here, not in the page, so a bug or injected script can't flood the free
+ * service and get the app blocked): at most one request a second, 30 a minute and 300 a day.
+ * A search that a newer one replaced while waiting is dropped, so fast typing costs one request.
  */
 final class AddressLookup {
     private static final String ENDPOINT = "https://photon.komoot.io/api/";
@@ -27,6 +32,16 @@ final class AddressLookup {
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private volatile String lastSeq = "";
     private volatile String lastData = null;
+    private volatile String latestSeq = "";
+
+    static final long MIN_GAP_MS = 1000;
+    static final int PER_MINUTE = 30;
+    static final int PER_DAY = 300;
+    // only touched on the pool thread
+    private long nextAllowed = 0;
+    private final ArrayDeque<Long> recent = new ArrayDeque<>();
+    private long dayStart = 0;
+    private int dayCount = 0;
 
     AddressLookup(MainActivity activity, WebView webView) {
         this.webView = webView;
@@ -39,8 +54,15 @@ final class AddressLookup {
         if (query == null || seq == null) return;
         final String q = query.trim();
         if (q.length() < 3 || q.length() > 200) return;
+        latestSeq = seq;
         pool.execute(() -> {
             try {
+                if (!seq.equals(latestSeq)) return; // replaced by a newer search
+                long wait = nextAllowed - System.currentTimeMillis();
+                if (wait > 0) Thread.sleep(wait);
+                if (!seq.equals(latestSeq)) return;
+                String limited = takeSlot(System.currentTimeMillis());
+                if (limited != null) { deliver(seq, null, limited); return; }
                 String url = ENDPOINT + "?q=" + URLEncoder.encode(q, "UTF-8") + "&limit=8&lang=en&layer=house&layer=street";
                 JSONObject res = get(url);
                 JSONArray feats = res.optJSONArray("features");
@@ -64,6 +86,19 @@ final class AddressLookup {
                 deliver(seq, null, e instanceof HttpError ? "Address suggestions aren't available right now" : "No internet connection. Type the address instead");
             }
         });
+    }
+
+    /** Reserves a request slot, or returns the message to show when a limit is reached. */
+    private String takeSlot(long now) {
+        long day = now / 86_400_000L;
+        if (day != dayStart) { dayStart = day; dayCount = 0; }
+        while (!recent.isEmpty() && now - recent.peekFirst() >= 60_000) recent.pollFirst();
+        if (dayCount >= PER_DAY) return "Address suggestions are paused until tomorrow. Type the address instead";
+        if (recent.size() >= PER_MINUTE) return "Too many address searches. Wait a minute or type the address";
+        dayCount++;
+        recent.addLast(now);
+        nextAllowed = now + MIN_GAP_MS;
+        return null;
     }
 
     /** The data for the latest event, once. */

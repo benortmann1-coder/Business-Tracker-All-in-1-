@@ -148,3 +148,19 @@ Checked by `tests/security.test.js` (CSV and Excel escaping, Excel files open in
 2. Approve the one-line Bevelry fix (B1) so its CI goes green.
 3. Before publishing to the Play Store, sign with your own release keystore. The current release APK is signed with a debug key, which is fine for installing yourself.
 4. Install the APK on your phone and check the file-save, reminder and camera flows, which couldn't be tested here.
+
+## Security review against "Vibe Coding Has A Security Problem" (Dec 11 2026, v1.9.7)
+
+Checked against the video's topics (Chris Raroque, Dec 2026) and its companion checklist (github.com/raroque/vibe-security-skill).
+
+| Topic | Finding | Status |
+|---|---|---|
+| Database access rules (RLS) | No shared database. Data is on the device; Drive uses the `drive.file` scope, so the app sees only its own backup file. | Nothing to fix |
+| Secrets in the app | No API keys or secrets in the web app or Android code. CI secrets come from GitHub Secrets, workflows run only on pushes and manual runs, with read-only permissions. | Nothing to fix |
+| Rate limits (V1) | The address lookup (free Photon/OpenStreetMap service) had a 400 ms debounce in the page only; nothing in the app stopped a bug or injected script from flooding it. | **Fixed:** the Android side now allows one request a second, 30 a minute, 300 a day, and drops searches replaced while waiting |
+| Rate limits (V2) | Drive backups were paced only by the page. | **Fixed:** the Android side keeps uploads 15 s apart, at most 200 a day |
+| Rate limits (V3) | The wrong-PIN counter lived in memory, so closing and reopening the app gave unlimited guesses. Settings' "enter your current PIN" had no limit at all. | **Fixed:** counts are stored per account; after 4 wrong PINs entry locks for 30 s, doubling every time with no cap, and the 10th wrong PIN in a row erases that account's data on the device (Ben's calls; the Google Drive backup is kept); Forgot PIN stays available; every PIN check uses it |
+| Sensitive calls in the front end | Pro is decided by Google Play Billing on the device, never by the page or backups. There is no server, so purchases aren't verified server-side. | Open: needs Ben's decision (see PR) |
+| Budget caps | The app calls no paid APIs. Drive API and Photon are free. | Advice: if billing is ever turned on in the Google Cloud project, add a budget alert |
+
+Tests: `security.test.js` (lockout rules, restart, tampering, per account, every PIN check guarded, native limits present) and `auth.js` (browser: lockout after 5 wrong PINs survives a reload).

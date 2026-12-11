@@ -77,6 +77,16 @@ const fakeBridge = () => {
     await typePin(page, '000000', 2500); ok(/Wrong PIN/.test(await page.locator('.auth .auth-err').textContent()), 'browser: wrong PIN');
     await typePin(page, '135792', 100); await ready(page); await page.waitForTimeout(200);
     ok(await page.locator('.auth').count() === 0, 'browser: right PIN opens the app');
+    // wrong-PIN lockout is stored, so closing and reopening the app doesn't reset it (1.9.7)
+    await page.reload(); await page.waitForSelector('.auth .pin-dots');
+    for (let i = 0; i < 5; i++) await typePin(page, '000000', 2500);
+    ok(/locked for 30 seconds/.test(await page.locator('.auth .auth-err').textContent()), 'lockout: 5th wrong PIN locks PIN entry');
+    await page.reload(); await page.waitForSelector('.auth .pin-dots');
+    await typePin(page, '135792', 1500);
+    ok(await page.locator('.auth').count() === 1 && /Too many wrong PINs/.test(await page.locator('.auth .auth-err').textContent()), 'lockout: survives reopening, even the right PIN waits');
+    await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('wt.pinFails')); st.until = Date.now() - 1; localStorage.setItem('wt.pinFails', JSON.stringify(st)); }); // the wait is over
+    await typePin(page, '135792', 100); await ready(page); await page.waitForTimeout(200);
+    ok(await page.locator('.auth').count() === 0 && await page.evaluate(() => localStorage.getItem('wt.pinFails') === null), 'lockout: right PIN after the wait opens the app and clears the count');
     // auto-lock after 2 minutes in the background
     await page.evaluate(() => {
       const set = v => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
@@ -274,6 +284,29 @@ const fakeBridge = () => {
     await page.waitForFunction(() => +__fake.ls('backups') >= 1, null, { timeout: 4000 }).catch(() => { }); await page.waitForTimeout(150);
     ok(await page.evaluate(() => !WT.settings().guest && WT.settings().account.email === 'alex@example.com'), 'guest: signing in later ends guest mode');
     ok(+await page.evaluate(() => __fake.ls('backups')) === 1 && await page.locator('.guest-banner').count() === 0, 'guest: backups start after signing in');
+    await ctx.close();
+  }
+  // ---------------------------------------------------------------- 10 wrong PINs erase the data (1.9.7)
+  {
+    const { ctx, page } = await mk();
+    await page.goto(FILE); await ready(page); await page.waitForSelector('.auth .pin-dots');
+    await typePin(page, '246810'); await typePin(page, '246810', 3000);
+    await page.evaluate(() => WT.saveSettings({ profile: { first: 'Wipeme' } }));
+    await page.waitForTimeout(500);
+    await page.reload(); await page.waitForSelector('.auth .pin-dots');
+    const skipWait = () => page.evaluate(() => { const st = JSON.parse(localStorage.getItem('wt.pinFails') || 'null'); if (st) { st.until = 0; localStorage.setItem('wt.pinFails', JSON.stringify(st)); } });
+    for (let i = 1; i <= 9; i++) { await skipWait(); await typePin(page, '000000', 2500); }
+    const ninth = await page.locator('.auth .auth-err').textContent();
+    ok(/1 more wrong PIN erases/.test(ninth), 'wipe: 9th wrong PIN warns that one more erases the data');
+    ok(await page.evaluate(() => JSON.parse(localStorage.getItem('wt.pinFails')).fails === 9), 'wipe: 9 wrong tries counted');
+    await skipWait(); await typePin(page, '000000', 2500);
+    ok(/erased/.test(await page.locator('.auth .auth-err').textContent()), 'wipe: 10th wrong PIN says the data was erased');
+    await page.waitForTimeout(3000); await page.waitForSelector('.auth .pin-dots');
+    ok(/Create a PIN/.test(await h1(page)), 'wipe: app starts over with Create a PIN');
+    ok(await page.evaluate(async () => !(await WTStore.lockInfo())), 'wipe: old encrypted lock is gone');
+    await typePin(page, '135792'); await typePin(page, '135792', 3000);
+    ok(await page.evaluate(() => !JSON.stringify(WT.settings()).includes('Wipeme')), 'wipe: old data is gone');
+    ok(await page.evaluate(() => localStorage.getItem('wt.pinFails') === null), 'wipe: wrong-PIN count starts fresh');
     await ctx.close();
   }
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
