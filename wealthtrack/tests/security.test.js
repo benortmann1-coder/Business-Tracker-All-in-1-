@@ -123,3 +123,88 @@ test('backup restore keeps milestones, milestone notifications and favorite tips
   assert.equal(none.achievementsNotify, undefined); assert.equal(none.achievements, undefined); assert.equal(none.tips, undefined);
   assert.equal({}.polluted, undefined);
 });
+
+// ---- 1.9.7: fixes from the "vibe coding security" review (rate limits, PIN guessing) ----
+
+function fakeLocalStorage() {
+  const m = new Map();
+  return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), _m: m };
+}
+function freshAccounts() {
+  const p = require.resolve(path.join(__dirname, '../web/accounts.js'));
+  delete require.cache[p];
+  globalThis.localStorage = fakeLocalStorage();
+  return require(p);
+}
+
+test('wrong PINs: 4 free tries, then a growing lockout capped at 15 minutes', () => {
+  const A = freshAccounts();
+  const t0 = 1_800_000_000_000;
+  for (let i = 1; i <= 4; i++) { assert.equal(A.pinFailed(t0), 0); assert.equal(A.pinWait(t0), 0); }
+  assert.equal(A.pinFailed(t0), 30);
+  assert.equal(A.pinWait(t0), 30);
+  assert.equal(A.pinWait(t0 + 29_000), 1);
+  assert.equal(A.pinWait(t0 + 30_000), 0);
+  assert.equal(A.pinFailed(t0 + 30_000), 60);
+  assert.equal(A.pinFailed(t0 + 100_000), 120);
+  let w = 0; for (let i = 0; i < 20; i++) w = A.pinFailed(t0 + 200_000);
+  assert.equal(w, 15 * 60);
+  A.pinOk();
+  assert.equal(A.pinWait(t0 + 200_000), 0);
+  assert.equal(A.pinFails(), 0);
+});
+
+test('wrong-PIN lockout survives a restart (it is stored, not kept in memory)', () => {
+  const A = freshAccounts();
+  const ls = globalThis.localStorage;
+  const t0 = 1_800_000_000_000;
+  for (let i = 0; i < 5; i++) A.pinFailed(t0);
+  // "restart": load the module again over the same storage
+  const p = require.resolve(path.join(__dirname, '../web/accounts.js'));
+  delete require.cache[p];
+  globalThis.localStorage = ls;
+  const B = require(p);
+  assert.equal(B.pinFails(), 5);
+  assert.equal(B.pinWait(t0 + 1000), 29);
+});
+
+test('wrong-PIN lockout: tampered or clock-skewed values cannot lock forever or crash', () => {
+  const A = freshAccounts();
+  const t0 = 1_800_000_000_000;
+  globalThis.localStorage.setItem('wt.pinFails', JSON.stringify({ fails: 9, until: t0 + 10 * 365 * 86400000 }));
+  assert.equal(A.pinWait(t0), 15 * 60); // never more than the longest wait
+  globalThis.localStorage.setItem('wt.pinFails', '{not json');
+  assert.equal(A.pinWait(t0), 0);
+  assert.equal(A.pinFails(), 0);
+  globalThis.localStorage.setItem('wt.pinFails', JSON.stringify({ fails: 'x', until: 'y' }));
+  assert.equal(A.pinFailed(t0), 0);
+});
+
+test('wrong-PIN counts are per account', () => {
+  const A = freshAccounts();
+  const t0 = 1_800_000_000_000;
+  const id = A.create('Second');
+  for (let i = 0; i < 6; i++) A.pinFailed(t0, id);
+  assert.ok(A.pinWait(t0, id) > 0);
+  assert.equal(A.pinWait(t0, A.MAIN), 0);
+});
+
+test('every PIN check in the app goes through the stored lockout', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
+  const direct = src.split('\n').filter(l => /S\.unlock\(/.test(l) && !/biometricTakePin/.test(l) && !/async function guardedUnlock|if \(await S\.unlock\(p\)\) \{ ACC\.pinOk\(\); return true; \}/.test(l));
+  assert.deepEqual(direct, [], 'PIN checks must use guardedUnlock');
+  assert.ok(!/let tries = 0/.test(src), 'no in-memory try counter');
+});
+
+test('native rate limits: address search and Drive backup', () => {
+  const dir = path.join(__dirname, '../android/app/src/main/java/com/wealthtrack/app');
+  const addr = fs.readFileSync(path.join(dir, 'AddressLookup.java'), 'utf8');
+  assert.match(addr, /MIN_GAP_MS = 1000/);
+  assert.match(addr, /PER_MINUTE = 30/);
+  assert.match(addr, /PER_DAY = 300/);
+  assert.match(addr, /takeSlot\(/);
+  const drive = fs.readFileSync(path.join(dir, 'GoogleDriveBackup.java'), 'utf8');
+  assert.match(drive, /BACKUP_MIN_GAP_MS = 15_000/);
+  assert.match(drive, /BACKUPS_PER_DAY = 200/);
+  assert.match(drive, /backupsToday >= BACKUPS_PER_DAY/);
+});

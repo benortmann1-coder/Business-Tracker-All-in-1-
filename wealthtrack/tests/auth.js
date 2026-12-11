@@ -77,6 +77,16 @@ const fakeBridge = () => {
     await typePin(page, '000000', 2500); ok(/Wrong PIN/.test(await page.locator('.auth .auth-err').textContent()), 'browser: wrong PIN');
     await typePin(page, '135792', 100); await ready(page); await page.waitForTimeout(200);
     ok(await page.locator('.auth').count() === 0, 'browser: right PIN opens the app');
+    // wrong-PIN lockout is stored, so closing and reopening the app doesn't reset it (1.9.7)
+    await page.reload(); await page.waitForSelector('.auth .pin-dots');
+    for (let i = 0; i < 5; i++) await typePin(page, '000000', 2500);
+    ok(/locked for 30 seconds/.test(await page.locator('.auth .auth-err').textContent()), 'lockout: 5th wrong PIN locks PIN entry');
+    await page.reload(); await page.waitForSelector('.auth .pin-dots');
+    await typePin(page, '135792', 1500);
+    ok(await page.locator('.auth').count() === 1 && /Too many wrong PINs/.test(await page.locator('.auth .auth-err').textContent()), 'lockout: survives reopening, even the right PIN waits');
+    await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('wt.pinFails')); st.until = Date.now() - 1; localStorage.setItem('wt.pinFails', JSON.stringify(st)); }); // the wait is over
+    await typePin(page, '135792', 100); await ready(page); await page.waitForTimeout(200);
+    ok(await page.locator('.auth').count() === 0 && await page.evaluate(() => localStorage.getItem('wt.pinFails') === null), 'lockout: right PIN after the wait opens the app and clears the count');
     // auto-lock after 2 minutes in the background
     await page.evaluate(() => {
       const set = v => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });

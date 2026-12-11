@@ -14,7 +14,7 @@
   const MAIN = 'main';
   const ID_RE = /^[a-z0-9]{1,24}$/;
   // per-account switches kept in localStorage (everything else is in the account's own database)
-  const PER_ACCOUNT = ['wt.demoDone', 'wt.restoreAfterReset', 'wt.gd', 'wt.rem', 'wt.previewFree', 'wt.tourDone'];
+  const PER_ACCOUNT = ['wt.demoDone', 'wt.restoreAfterReset', 'wt.gd', 'wt.rem', 'wt.previewFree', 'wt.tourDone', 'wt.pinFails'];
 
   const ls = {
     get(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } },
@@ -85,7 +85,36 @@
     });
   }
 
-  const WTAccounts = { MAIN, PER_ACCOUNT, list, get, active, isMain, dbName, driveFile, key, create, rename, switchTo, signOut, signedOut, remove, cleanName };
+  /* Wrong-PIN lockout. The count and the wait are kept in localStorage per account, so closing and
+   * reopening the app does not reset them (before 1.9.7 the count lived in memory only, so killing the
+   * app gave unlimited guesses). The first 4 wrong PINs are free; from the 5th on, each one locks PIN
+   * entry for 30 s, then 1, 2, 4... minutes, up to 15 minutes. A correct PIN clears it. */
+  const PIN_FREE = 4, PIN_BASE = 30, PIN_MAX = 15 * 60;
+  function pinState(id = active()) {
+    let st = null; try { st = JSON.parse(ls.get(key('wt.pinFails', id)) || 'null'); } catch (e) { st = null; }
+    const fails = st && Number.isFinite(st.fails) && st.fails > 0 ? Math.min(Math.floor(st.fails), 1000) : 0;
+    const until = st && Number.isFinite(st.until) && st.until > 0 ? st.until : 0;
+    return { fails, until };
+  }
+  const pinDelay = fails => fails <= PIN_FREE ? 0 : Math.min(PIN_MAX, PIN_BASE * Math.pow(2, fails - PIN_FREE - 1));
+  /** Seconds until another PIN may be tried (0 = now). A clock moved back can't stretch it past the longest wait. */
+  function pinWait(now = Date.now(), id = active()) {
+    const { until } = pinState(id);
+    if (!until || until <= now) return 0;
+    return Math.ceil(Math.min(until - now, PIN_MAX * 1000) / 1000);
+  }
+  /** Record a wrong PIN; returns the seconds to wait before the next try. */
+  function pinFailed(now = Date.now(), id = active()) {
+    const fails = pinState(id).fails + 1;
+    const wait = pinDelay(fails);
+    ls.set(key('wt.pinFails', id), JSON.stringify({ fails, until: wait ? now + wait * 1000 : 0 }));
+    return wait;
+  }
+  function pinOk(id = active()) { ls.del(key('wt.pinFails', id)); }
+  const pinFails = (id = active()) => pinState(id).fails;
+
+  const WTAccounts = { MAIN, PER_ACCOUNT, list, get, active, isMain, dbName, driveFile, key, create, rename, switchTo, signOut, signedOut, remove, cleanName,
+    pinWait, pinFailed, pinOk, pinFails, PIN_FREE, PIN_MAX };
   if (typeof module !== 'undefined' && module.exports) module.exports = WTAccounts;
   else root.WTAccounts = WTAccounts;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -21,7 +21,7 @@
   // Shared with the separate feature files (themes.js, reminders, widgets): one Pro answer, one upgrade dialog.
   window.WT_isPro = isPro;
   window.WT_proDialog = f => proDialog(f);
-  const APP_VERSION = '1.9.6'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.9.7'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -3688,17 +3688,28 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
   const FINGERPRINT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 11c0 3.5-.6 6.5-2 9"/><path d="M8.5 7.6A5 5 0 0 1 17 11c0 2.4-.2 4.6-.7 6.6"/><path d="M5.6 9.4A8 8 0 0 1 12 3a8 8 0 0 1 8 8c0 1-.1 2-.2 3"/><path d="M7 12c0 2-.4 4-1.2 5.5"/><path d="M12 15c-.1 2-.6 4-1.4 5.6"/><path d="M14.5 13c0 2.6-.4 5-1.1 7"/></svg>';
   function waitEvent(name, op) { return new Promise(res => { const h = e => { const d = e.detail || {}; if (d.op !== op) return; window.removeEventListener(name, h); res(d); }; window.addEventListener(name, h); }); }
 
+  // Every PIN check goes through here: wrong PINs are counted per account and survive closing the app,
+  // and after 4 wrong tries PIN entry is locked for a while (see WTAccounts.pinWait).
+  const waitText = sec => sec >= 90 ? Math.ceil(sec / 60) + ' minutes' : sec + ' seconds';
+  async function guardedUnlock(p) {
+    const w = ACC.pinWait();
+    if (w > 0) return `Too many wrong PINs. Try again in ${waitText(w)}.`;
+    if (await S.unlock(p)) { ACC.pinOk(); return true; }
+    const wait = ACC.pinFailed();
+    if (wait > 0) return `Wrong PIN. Too many wrong tries, so PIN entry is locked for ${waitText(wait)}.`;
+    const left = ACC.PIN_FREE - ACC.pinFails();
+    return left <= 2 ? `Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left before a short lockout.` : 'Wrong PIN. Try again.';
+  }
   // Every launch while a PIN exists: unlock with PIN or fingerprint (before any data is read).
   function unlockFlow() {
     return new Promise(res => {
       const page = authPage();
       const bioOn = AUTH.android() && AUTH.bio() === 'enabled';
-      let tries = 0;
       const done = () => { window.removeEventListener('biometric', onBio); page.close(); res(); };
       const tryBio = () => { AUTH.external = Date.now(); try { Bridge.biometricUnlock(); } catch (e) { /* PIN still works */ } };
       const onBio = async e => {
         const d = e.detail || {}; if (d.op !== 'unlock') return;
-        if (d.ok) { const p = Bridge.biometricTakePin && Bridge.biometricTakePin(); if (p && await S.unlock(p)) done(); else pad.error('Use your PIN this time.'); }
+        if (d.ok) { const p = Bridge.biometricTakePin && Bridge.biometricTakePin(); if (p && await S.unlock(p)) { ACC.pinOk(); done(); } else pad.error('Use your PIN this time.'); }
         else if (d.error && d.error !== 'cancelled') pad.error(d.error);
       };
       window.addEventListener('biometric', onBio);
@@ -3706,12 +3717,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       const pad = pinEntry(page, {
         title: esc(greeting() + (unlockFlow.greetFirst ? ', ' + unlockFlow.greetFirst : '')), sub: bioOn ? 'Use your fingerprint or enter your PIN' : 'Enter your PIN to open WealthTrack', cta: 'Unlock', minLen: 4, bio: bioOn, onBio: tryBio,
         links: '<button type="button" class="link" data-auth="forgot">Forgot PIN?</button>' + (ACC.list().length > 1 ? '<button type="button" class="link" data-auth="switchAcct">Switch account</button>' : ''),
-        onSubmit: async p => {
-          if (await S.unlock(p)) { done(); return true; }
-          tries++;
-          if (tries >= 5) { const wait = Math.min(300, 30 * Math.pow(2, tries - 5)); await new Promise(r => setTimeout(r, wait * 1000)); return `Wrong PIN. ${tries} tries; waited ${wait} seconds.`; }
-          return 'Wrong PIN. Try again.';
-        },
+        onSubmit: async p => { const r = await guardedUnlock(p); if (r === true) done(); return r; },
       });
       page.on('forgot', () => forgotPin(page));
       if (bioOn) setTimeout(tryBio, 400);
@@ -3809,6 +3815,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
         onSubmit: async p2 => {
           if (p2 !== p1) { setTimeout(() => first('Those PINs didn\'t match. Try again.'), 0); return true; }
           await S.changeLock(p1, DEMO.on ? DEMO.real : W.D);
+          ACC.pinOk(); // a new PIN starts with a clean slate
           res(p1); return true;
         },
       });
@@ -3834,7 +3841,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
   async function requirePinThen(title, fn) {
     const page = authPage({ overlay: true });
     pinEntry(page, { title, sub: 'Enter your current PIN.', cta: 'Continue', minLen: 4, links: '<button type="button" class="link" data-auth="cancel">Cancel</button>',
-      onSubmit: async p => { if (!(await S.unlock(p))) return 'Wrong PIN. Try again.'; await fn(page, p); return true; } });
+      onSubmit: async p => { const r = await guardedUnlock(p); if (r !== true) return r; await fn(page, p); return true; } });
     page.on('cancel', () => page.close());
   }
 

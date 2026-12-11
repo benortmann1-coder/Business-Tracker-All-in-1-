@@ -53,6 +53,15 @@ final class GoogleDriveBackup {
     private final MainActivity activity;
     private final WebView webView;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+
+    // Upload limits, enforced here so a bug or injected script in the page can't hammer the Drive API
+    // (and the app's Google Cloud quota): uploads are at least 15 seconds apart, and at most 200 a day.
+    // The page normally backs up a minute after changes, so real use never gets near either limit.
+    static final long BACKUP_MIN_GAP_MS = 15_000;
+    static final int BACKUPS_PER_DAY = 200;
+    private long nextBackupAt = 0;   // only touched on the io thread
+    private long backupDay = 0;
+    private int backupsToday = 0;
     private TokenCallback pendingAuth;
     private volatile String restoreData;
 
@@ -84,6 +93,13 @@ final class GoogleDriveBackup {
             public void ok(String token) {
                 io.execute(() -> {
                     try {
+                        long wait = nextBackupAt - System.currentTimeMillis();
+                        if (wait > 0) Thread.sleep(wait);
+                        long now = System.currentTimeMillis();
+                        if (now / 86_400_000L != backupDay) { backupDay = now / 86_400_000L; backupsToday = 0; }
+                        if (backupsToday >= BACKUPS_PER_DAY) { emitError("backup", "Daily backup limit reached. Backups resume tomorrow."); return; }
+                        backupsToday++;
+                        nextBackupAt = now + BACKUP_MIN_GAP_MS;
                         String id = findBackupId(token);
                         byte[] body = json.getBytes(StandardCharsets.UTF_8);
                         if (id != null) {
