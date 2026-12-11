@@ -3690,15 +3690,34 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
 
   // Every PIN check goes through here: wrong PINs are counted per account and survive closing the app,
   // and after 4 wrong tries PIN entry is locked for a while (see WTAccounts.pinWait).
-  const waitText = sec => sec >= 90 ? Math.ceil(sec / 60) + ' minutes' : sec + ' seconds';
+  const waitText = sec => {
+    const u = [[365 * 86400, 'year'], [86400, 'day'], [3600, 'hour'], [60, 'minute']].find(([n]) => sec >= n * 1.5);
+    const n = u ? Math.ceil(sec / u[0]) : sec, w = u ? u[1] : 'second';
+    return (n > 1e6 ? 'over a million' : n.toLocaleString()) + ' ' + w + (n === 1 ? '' : 's');
+  };
   async function guardedUnlock(p) {
     const w = ACC.pinWait();
     if (w > 0) return `Too many wrong PINs. Try again in ${waitText(w)}.`;
     if (await S.unlock(p)) { ACC.pinOk(); return true; }
     const wait = ACC.pinFailed();
-    if (wait > 0) return `Wrong PIN. Too many wrong tries, so PIN entry is locked for ${waitText(wait)}.`;
-    const left = ACC.PIN_FREE - ACC.pinFails();
-    return left <= 2 ? `Wrong PIN. ${left} ${left === 1 ? 'try' : 'tries'} left before a short lockout.` : 'Wrong PIN. Try again.';
+    const fails = ACC.pinFails();
+    // The 10th wrong PIN in a row erases this account's data on this device. The Google Drive backup is
+    // not touched, so the owner can restore it after setting up again.
+    if (fails >= ACC.PIN_WIPE) { await wipeAfterWrongPins(); return 'Too many wrong PINs. WealthTrack data on this device was erased.'; }
+    const left = ACC.PIN_WIPE - fails;
+    const warn = fails > ACC.PIN_FREE ? ` ${left} more wrong ${left === 1 ? 'PIN erases' : 'PINs erase'} your WealthTrack data on this device.` : '';
+    if (wait > 0) return `Wrong PIN. PIN entry is locked for ${waitText(wait)}.${warn}`;
+    const free = ACC.PIN_FREE - fails;
+    return free <= 2 ? `Wrong PIN. ${free} ${free === 1 ? 'try' : 'tries'} left before a lockout.` : 'Wrong PIN. Try again.';
+  }
+  async function wipeAfterWrongPins() {
+    try { localStorage.removeItem(ACC.key('wt.restoreAfterReset')); } catch (e) { /* ignore */ }
+    if (Bridge && Bridge.biometricDisable) { try { Bridge.biometricDisable(); } catch (e) { /* ignore */ } }
+    try { if (window.WTWidget) WTWidget.clear(); } catch (e) { /* ignore */ }
+    try { await S.eraseAll(); } catch (e) { console.error(e); }
+    ACC.pinOk();
+    try { localStorage.setItem(ACC.key('wt.wiped'), String(Date.now())); } catch (e) { /* ignore */ }
+    setTimeout(() => location.reload(), 2500);
   }
   // Every launch while a PIN exists: unlock with PIN or fingerprint (before any data is read).
   function unlockFlow() {
@@ -3953,6 +3972,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       { const st = W.settings(); if (!(st.account && st.account.email) && st.gdrive && st.gdrive.on && st.gdrive.email) W.saveSettings({ account: { email: st.gdrive.email } }); } // signed in on 1.2.1
       if (W.settings().monthColors === 'random' && !['seasonal', 'random'].includes(W.settings().theme)) W.saveSettings({ theme: 'random', monthColors: null });
       applyTheme(); shell(); bindGlobal(); billDrag(); render(); scheduleReminders(); addressAutocomplete(); piAutosave();
+      try { if (localStorage.getItem(ACC.key('wt.wiped'))) { localStorage.removeItem(ACC.key('wt.wiped')); toast('WealthTrack data was erased after 10 wrong PINs.' + (GD.supported() ? ' If you have a Google Drive backup, restore it in Settings.' : ''), { error: true }); } } catch (e) { /* storage blocked */ }
       onboarding().then(() => { if (!DEMO.on && window.WTSetupUI && WTSetupUI.maybeStart()) return; /* the tour follows the wizard when it closes */ if (window.WTTour) setTimeout(() => WTTour.maybeStart(), 400); }).catch(err => { console.error(err); toast(err.message || String(err), { error: true }); });
       // lock again after 2 minutes away (reload drops the decrypted data from memory)
       let hiddenAt = 0;

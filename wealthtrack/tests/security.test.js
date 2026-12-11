@@ -137,7 +137,7 @@ function freshAccounts() {
   return require(p);
 }
 
-test('wrong PINs: 4 free tries, then a growing lockout capped at 15 minutes', () => {
+test('wrong PINs: 4 free tries, then a lockout that keeps doubling with no cap', () => {
   const A = freshAccounts();
   const t0 = 1_800_000_000_000;
   for (let i = 1; i <= 4; i++) { assert.equal(A.pinFailed(t0), 0); assert.equal(A.pinWait(t0), 0); }
@@ -147,8 +147,12 @@ test('wrong PINs: 4 free tries, then a growing lockout capped at 15 minutes', ()
   assert.equal(A.pinWait(t0 + 30_000), 0);
   assert.equal(A.pinFailed(t0 + 30_000), 60);
   assert.equal(A.pinFailed(t0 + 100_000), 120);
-  let w = 0; for (let i = 0; i < 20; i++) w = A.pinFailed(t0 + 200_000);
-  assert.equal(w, 15 * 60);
+  let w = 0; for (let i = 0; i < 7; i++) w = A.pinFailed(t0 + 200_000);
+  assert.equal(w, 120 * Math.pow(2, 7)); // 14th wrong PIN: 256 minutes, past the old 15-minute cap
+  assert.equal(A.pinWait(t0 + 200_000), w);
+  for (let i = 0; i < 200; i++) w = A.pinFailed(t0);
+  assert.ok(Number.isFinite(w) && w > 1e15, 'still a real, enormous number after hundreds of tries');
+  assert.ok(A.pinWait(t0) > 1e9);
   A.pinOk();
   assert.equal(A.pinWait(t0 + 200_000), 0);
   assert.equal(A.pinFails(), 0);
@@ -171,8 +175,8 @@ test('wrong-PIN lockout survives a restart (it is stored, not kept in memory)', 
 test('wrong-PIN lockout: tampered or clock-skewed values cannot lock forever or crash', () => {
   const A = freshAccounts();
   const t0 = 1_800_000_000_000;
-  globalThis.localStorage.setItem('wt.pinFails', JSON.stringify({ fails: 9, until: t0 + 10 * 365 * 86400000 }));
-  assert.equal(A.pinWait(t0), 15 * 60); // never more than the longest wait
+  globalThis.localStorage.setItem('wt.pinFails', JSON.stringify({ fails: 6, until: t0 + 10 * 365 * 86400000 }));
+  assert.equal(A.pinWait(t0), 60); // never more than the wait 6 wrong tries earned
   globalThis.localStorage.setItem('wt.pinFails', '{not json');
   assert.equal(A.pinWait(t0), 0);
   assert.equal(A.pinFails(), 0);
