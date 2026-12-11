@@ -202,11 +202,13 @@ function serve() {
   ok(await W(() => Object.values(WT.D.deposits).some(d => d.amountCents === 161225 && !d.voided)), 'mark paycheck received with real amount');
   await page.locator('[data-act=undoCheck]').first().click(); await page.waitForTimeout(100);
   ok(await W(() => Object.values(WT.D.deposits).every(d => d.voided)), 'undo received');
-  const sel = page.locator('#main select[data-act-change=movePc]').first();
-  const opts = await sel.locator('option').evaluateAll(o => o.map(x => x.value));
-  if (opts.length > 1) {
+  // each bill has a small Move button; it opens a list of paychecks to pay it from
+  await page.locator('#main .pc-bill .pc-mv').first().click(); await page.waitForTimeout(100);
+  const radios = await page.locator('.overlay input[name=pc]').evaluateAll(o => o.map(x => x.value).filter(Boolean));
+  if (radios.length > 1) {
     const plan0 = await W(() => WT.paycheckPlan(WTApp.ui.pcKey).billTotal);
-    await sel.selectOption(opts[opts.length - 1]); await page.waitForTimeout(150);
+    const cur = await W(() => WTApp.ui.pcKey);
+    await page.locator(`.overlay input[name=pc][value="${radios.filter(v => v !== cur).pop()}"]`).check(); await submit();
     const plan1 = await W(() => WT.paycheckPlan(WTApp.ui.pcKey).billTotal);
     ok(plan1 < plan0, `move bill to other paycheck recalculates (${plan0}→${plan1})`);
   } else ok(false, 'move options available');

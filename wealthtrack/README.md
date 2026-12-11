@@ -30,7 +30,11 @@ Each install keeps its own data. The Android app, Chrome on your laptop and Safa
   - **Generate next month** and **Reset this month's statuses** each ask you to confirm. The reset voids payments; it never deletes them.
 - **Paycheck planner.**
   - Multiple jobs, paid weekly, every 2 weeks, twice a month or monthly. Pay can be net or gross.
-  - Each bill is automatically assigned to the last paycheck before its due date. You can move it to a different check.
+  - Opens on your latest paycheck by itself. Once every bill on it is paid it moves ahead to the next one, and it always moves on payday. A paycheck you tap stays picked for the rest of the day.
+  - Each paycheck shows its date, the days until (or since) payday, and which due dates it covers.
+  - Bills on a paycheck are split into To pay and Paid, each with its total. Mark a bill paid there, on Plan ahead or on the Bills tab and it shows paid in all three.
+  - Cost breakdown for every paycheck: paycheck, bills paid, bills still to pay, set-asides and what's left, plus the bills added up by category. **Every paycheck** lists the next six paychecks; tap one to see its breakdown and bills.
+  - Each bill is automatically assigned to the last paycheck before its due date. Use Move to pay it from a different check.
   - Per-paycheck set-asides, such as food and gas.
   - Shows what's left from each check and warns you when the *next* check will come up short.
   - Records deposits, plus bonuses and overtime.

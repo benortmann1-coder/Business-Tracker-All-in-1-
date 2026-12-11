@@ -21,7 +21,7 @@
   // Shared with the separate feature files (themes.js, reminders, widgets): one Pro answer, one upgrade dialog.
   window.WT_isPro = isPro;
   window.WT_proDialog = f => proDialog(f);
-  const APP_VERSION = '1.9.5'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.9.6'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -63,6 +63,8 @@
   ['billSearch', 'billCat', 'expSearch', 'expCat', 'histSearch', 'histKind', 'billFilter', 'billSort', 'billView', 'billsTab', 'expSort', 'histSort'].forEach(k => { if (typeof ui[k] !== 'string') ui[k] = ''; else ui[k] = ui[k].slice(0, 200); });
   if (!Number.isInteger(ui.payoffExtra) || ui.payoffExtra < 0) ui.payoffExtra = 10000;
   if (ui.pcKey != null && typeof ui.pcKey !== 'string') ui.pcKey = null;
+  if (ui.pcPickedOn != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(ui.pcPickedOn))) ui.pcPickedOn = null;
+  ui.pcOvOpen = Array.isArray(ui.pcOvOpen) ? ui.pcOvOpen.filter(x => typeof x === 'string').slice(-12) : [];
   // with app lock on, don't leave typed search text (bill names) in unencrypted localStorage
   function saveUi() { try { const u = Object.assign({}, ui); if (S.key) { u.billSearch = u.expSearch = u.histSearch = ''; } localStorage.setItem('wt.ui', JSON.stringify(u)); } catch (e) { /* storage blocked */ } }
   const IMG_DATA = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
@@ -156,6 +158,9 @@
     // the lock screen can't read encrypted data, so only the first name is kept for its greeting
     try { const fn = (profile().first || '').slice(0, 40); if (fn !== render.greet) { render.greet = fn; S.setGreetName(fn); } } catch (e) { /* storage blocked */ }
     if (render.keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+    const pcOn = ui.route === 'paychecks' && main.querySelector('.pc-line .pc-stop.on');
+    if (pcOn) { const ln = pcOn.parentNode; ln.scrollLeft = Math.max(0, pcOn.offsetLeft - ln.offsetLeft - 24); }
+    render.day = today();
     if (render.jumpSel) { const n = main.querySelector(render.jumpSel); render.jumpSel = ''; if (n && n.scrollIntoView) n.scrollIntoView({ block: 'center' }); }
     if (render.jump) { // a link to one card on this page (see PAGE_CARDS)
       const card = document.getElementById(render.jump); render.jump = '';
@@ -1042,13 +1047,69 @@
   }
 
   // ------------------------------------------------------------ PAYCHECKS
+  // Which paycheck the planner opens on by itself: the latest payday. Once every bill on it is paid
+  // (auto-pay bills count as handled), it moves ahead to the next paycheck. It always moves on payday.
+  function autoPaycheck(t) {
+    const cur = W.currentPaycheck(t); if (!cur || cur.date > t) return cur;
+    const pl = W.paycheckPlan(cur.key);
+    const done = !!pl && pl.bills.every(b => b.s.remaining === 0 || b.s.status === 'skipped' || W.isAutopay(b.i));
+    if (!done) return cur;
+    return W.paychecksBetween(W.addDays(t, 1), W.addDays(t, 60)).find(p => p.key !== cur.key) || cur;
+  }
+  const lastPaidOn = i => { const ps = W.paymentsFor(i.id).filter(p => !p.voided); return ps.length ? ps[ps.length - 1].date : null; };
+  // one bill row on a paycheck: paid tick, name, due date, amount, and a small Move button
+  function pcBillRow(i, s, o) {
+    o = o || {};
+    const auto = W.isAutopay(i) && s.status !== 'skipped';
+    const tick = auto
+      ? (s.remaining > 0 ? `<span class="tick auto" role="img" aria-label="${esc(i.name)} auto-pays on ${W.shortDate(i.dueDate)}" title="Auto-pay">${ic('repeat')}</span>` : `<span class="tick done" role="img" aria-label="${esc(i.name)} was auto-paid">${ic('check')}</span>`)
+      : s.remaining > 0 ? `<button class="tick" data-act="markPaid" data-id="${i.id}" aria-label="Mark ${esc(i.name)} paid" title="Mark paid"${s.paid ? ` style="--p:${Math.round(s.paid * 100 / i.amountCents)}%"` : ''}>${ic('check')}</button>`
+        : `<button class="tick done" data-act="paidMenu" data-id="${i.id}" aria-label="${esc(i.name)} is paid">${ic('check')}</button>`;
+    const on = lastPaidOn(i);
+    const meta = s.remaining === 0 && s.status !== 'skipped'
+      ? `<span class="paid-on">${auto ? 'Auto-paid' : 'Paid'}${on ? ' ' + W.shortDate(on) : ''}</span> · due ${W.shortDate(i.dueDate)}`
+      : auto ? 'Auto-pays ' + W.dateLabel(i.dueDate) : dueText(i, s);
+    return `<div class="pc-bill bill s-${s.status}${auto ? ' autopay' : ''}" data-inst="${i.id}">
+      ${tick}
+      <div class="body"><div class="name"><span class="nm">${esc(i.name)}</span></div><div class="meta"><span class="due">${meta}</span>${o.noCat ? '' : `<span class="cat"> · ${esc(W.catName(i.category))}</span>`}</div></div>
+      <div class="amt">${fmt(i.amountCents)}${s.paid && s.remaining ? `<span class="sub">${fmt(s.remaining)} left</span>` : ''}</div>
+      ${o.noMove ? '' : `<button type="button" class="btn sm ghost pc-mv" data-act="assign" data-id="${i.id}" aria-label="Move ${esc(i.name)} to another paycheck" title="Move to another paycheck">Move</button>`}
+    </div>`;
+  }
+  // the money on one paycheck, line by line: paycheck, bills paid, bills to pay, set-asides, left over
+  function pcLedger(plan) {
+    const paidN = plan.bills.filter(b => b.s.remaining === 0).length, left = plan.remainingAfterSetAsides;
+    const toPayN = plan.bills.length - paidN;
+    return `<div class="ledger">
+      <div class="kv"><span>Paycheck${plan.pc.received && plan.pc.deposit && plan.pc.deposit.amountCents !== plan.pc.expectedCents ? ` <span class="faint tiny">(expected ${fmt(plan.pc.expectedCents)})</span>` : ''}</span><b>${fmt(plan.pc.amountCents)}</b></div>
+      <div class="kv" data-f="paid"><span>Bills paid <span class="faint tiny">${paidN} of ${plan.bills.length}</span></span><b>−${fmt(plan.paid)}</b></div>
+      <div class="kv" data-f="unpaid"><span>Bills still to pay <span class="faint tiny">${toPayN}</span></span><b>−${fmt(plan.unpaid)}</b></div>
+      ${plan.setAsides.map(s => `<div class="kv"><span>${esc(s.name)} <span class="faint tiny">set aside</span></span><b>−${fmt(s.amountCents)}</b></div>`).join('')}
+      <div class="kv total"><span>Left over</span><span class="num ${left < 0 ? 'neg' : ''}">${fmt(left)}</span></div>
+    </div>`;
+  }
+  // bills on a paycheck added up by category, biggest first, as a bar and a list
+  function pcCategories(plan) {
+    if (!plan.bills.length) return '';
+    const m = new Map(); plan.bills.forEach(({ i }) => m.set(i.category, (m.get(i.category) || 0) + i.amountCents));
+    const rows = [...m.entries()].sort((a, b) => b[1] - a[1]);
+    const base = Math.max(plan.pc.amountCents, plan.billTotal + plan.setAsideTotal) || 1;
+    const pct = c => Math.max(0, Math.round(c * 1000 / base) / 10);
+    const sa = plan.setAsideTotal, left = Math.max(0, plan.remainingAfterSetAsides);
+    return `<div class="pc-cats">
+      <div class="pc-catbar" role="img" aria-label="How this paycheck is split">${rows.map(([c, v]) => `<i style="width:${pct(v)}%;background:${esc(W.catColor(c))}" title="${esc(W.catName(c))} ${fmt(v)}"></i>`).join('')}${sa ? `<i class="sa" style="width:${pct(sa)}%" title="Set-asides ${fmt(sa)}"></i>` : ''}${left ? `<i class="left" style="width:${pct(left)}%" title="Left over ${fmt(left)}"></i>` : ''}</div>
+      ${rows.map(([c, v]) => `<div class="kv pc-cat"><span><i class="dot" style="background:${esc(W.catColor(c))}"></i>${esc(W.catName(c))}</span><span><span class="faint tiny">${Math.round(v * 100 / (plan.pc.amountCents || 1))}%</span> <b class="num">${fmt(v)}</b></span></div>`).join('')}
+    </div>`;
+  }
   function viewPaychecks() {
     const incs = W.list('incomes').filter(x => !x.deleted);
     const head = (actions) => `<div class="topbar"><div><h1>Paychecks</h1><div class="sub">Every bill comes out of one paycheck. Move a bill and the math updates.</div></div>${actions || ''}</div>`;
     if (!incs.length) return head() + `<div class="empty">${ic('wallet')}<b>No income yet</b>Add a job or income source to plan bills by paycheck.<div style="margin-top:14px"><button class="btn primary" data-act="addIncome">${ic('plus')}Add income</button></div></div>`;
     const t = today();
     const pcs = W.paychecksBetween(W.addDays(t, -45), W.addDays(t, 100));
-    if (!ui.pcKey || !W.paycheck(ui.pcKey)) ui.pcKey = (W.currentPaycheck() || pcs[0] || {}).key;
+    // the plan follows your paychecks by itself; a paycheck you tap stays picked for the rest of the day
+    const autoPc = autoPaycheck(t);
+    if (ui.pcPickedOn !== t || !ui.pcKey || !W.paycheck(ui.pcKey)) { ui.pcKey = (autoPc || pcs[0] || {}).key; ui.pcPickedOn = null; }
     const plan = ui.pcKey ? W.paycheckPlan(ui.pcKey) : null;
     const actions = `<div class="row wrap"><button class="btn" data-act="addExtraIncome">${ic('plus')}Extra income</button><button class="btn primary desk-only" data-act="addIncome">${ic('plus')}Add job</button></div>`;
     if (!plan) return head(actions) + `<div class="empty">${ic('wallet')}<b>No paychecks around today</b>Every job may have ended, or its pay schedule starts later.<div class="row wrap" style="justify-content:center;margin-top:14px">${incs.map(x => `<button class="btn" data-act="editIncome" data-id="${x.id}">Edit ${esc(x.name)}</button>`).join('')}</div></div>`;
@@ -1056,42 +1117,66 @@
     const idx = all.findIndex(p => p.key === plan.pc.key); const next = all[idx + 1];
     const nplan = next ? W.paycheckPlan(next.key) : null;
     const keep = nplan && nplan.remainingAfterSetAsides < 0 ? -nplan.remainingAfterSetAsides : 0;
-    const moveOpts = i => { const near = W.paychecksBetween(W.addDays(i.dueDate, -50), W.addDays(i.dueDate, 20)); return near.map(p => opt(p.key, 'Pay from ' + W.shortDate(p.date) + (incs.length > 1 ? ' · ' + p.income.name : ''), plan.pc.key)).join(''); };
     const mk = W.monthOf(plan.pc.date);
     const unassigned = W.instancesForMonth(mk).filter(i => !i.skipped && !W.paycheckFor(i));
     const extras = W.list('extraIncome').filter(x => !x.voided).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 8);
     const left = plan.remainingAfterSetAsides;
     const paidPct = plan.billTotal ? Math.round(plan.paid * 100 / plan.billTotal) : 0;
+    const curPc = W.currentPaycheck(t);
+    const wk = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00').getDay()];
     const stop = p => {
       const pl = W.paycheckPlan(p.key); const l = pl ? pl.remainingAfterSetAsides : 0;
-      const state = p.received ? 'Received' : p.date === t ? 'Today' : p.date < t ? 'Not marked' : 'Expected';
+      const allPaid = pl && pl.bills.length && pl.bills.every(b => b.s.remaining === 0);
+      const state = p.received ? 'Received' : p.date === t ? 'Payday today' : p.date < t ? (allPaid ? 'All paid' : 'Not marked') : 'Expected';
       return `<button class="pc-stop ${p.key === plan.pc.key ? 'on' : ''} ${p.date < t ? 'past' : ''}" data-act="pickPc" data-key="${p.key}" aria-pressed="${p.key === plan.pc.key}">
         <span class="pin ${l < 0 ? 'short' : ''} ${p.received ? 'got' : ''}"></span>
+        <span class="wd">${wk(p.date)}${autoPc && p.key === autoPc.key ? ' · <b>Now</b>' : ''}</span>
         <span class="d">${W.shortDate(p.date)}</span>
         <span class="a">${fmt(p.amountCents)}</span>
         <span class="st ${l < 0 ? 'neg' : ''}">${l < 0 ? 'Short ' + fmt(-l) : state}</span>
         ${incs.length > 1 ? `<span class="who">${esc(p.income.name)}</span>` : ''}</button>`;
     };
-    const tickFor = (i, s) => W.isAutopay(i) && s.status !== 'skipped'
-      ? (s.remaining > 0 ? `<span class="tick auto" role="img" aria-label="${esc(i.name)} auto-pays on ${W.shortDate(i.dueDate)}" title="Auto-pay">${ic('repeat')}</span>` : `<span class="tick done" role="img" aria-label="${esc(i.name)} was auto-paid">${ic('check')}</span>`)
-      : s.remaining > 0 ? `<button class="tick" data-act="markPaid" data-id="${i.id}" aria-label="Mark ${esc(i.name)} paid" title="Mark paid"${s.paid ? ` style="--p:${Math.round(s.paid * 100 / i.amountCents)}%"` : ''}>${ic('check')}</button>`
-        : `<button class="tick done" data-act="paidMenu" data-id="${i.id}" aria-label="${esc(i.name)} is paid">${ic('check')}</button>`;
-    const metaFor = (i, s) => W.isAutopay(i) ? (s.remaining > 0 ? 'Auto-pays ' + W.shortDate(i.dueDate) : 'Auto-paid · ' + W.shortDate(i.dueDate)) : s.status === 'paid' ? 'Paid · due ' + W.shortDate(i.dueDate) : dueText(i, s);
+    // when this paycheck's money is used: from its payday until the day before the next one
+    const dd = W.diffDays(t, plan.pc.date);
+    const when = dd === 0 ? 'Payday is today' : dd > 0 ? `Payday in ${dd} day${dd === 1 ? '' : 's'}` : `Payday was ${-dd} day${dd === -1 ? '' : 's'} ago`;
+    const covers = next ? `Pays bills due ${W.shortDate(plan.pc.date)} to ${W.shortDate(W.addDays(next.date, -1))}` : '';
+    const note = autoPc && curPc && plan.pc.key === autoPc.key && autoPc.key !== curPc.key && curPc.date <= t
+      ? `<div class="callout small pc-moved">${ic('check')}<div>Every bill on the ${W.shortDate(curPc.date)} paycheck is paid, so this shows your next one. <button class="link" data-act="pickPc" data-key="${curPc.key}">See ${W.shortDate(curPc.date)}</button></div></div>`
+      : autoPc && plan.pc.key !== autoPc.key ? `<div class="callout small pc-moved">${ic('info')}<div>You're looking at the ${W.shortDate(plan.pc.date)} paycheck. <button class="link" data-act="pcNowPc">Back to ${W.shortDate(autoPc.date)}</button></div></div>` : '';
+    const toPay = plan.bills.filter(b => b.s.remaining > 0 || b.s.status === 'skipped'), paidB = plan.bills.filter(b => !(b.s.remaining > 0 || b.s.status === 'skipped'));
+    const sumOf = l => l.reduce((a, b) => a + (b.s.remaining > 0 ? b.s.remaining : b.i.amountCents), 0);
+    // every paycheck from the one in use now, each with its own cost breakdown and bills
+    const ovFrom = curPc ? curPc.date : t;
+    const ovPcs = W.paychecksBetween(ovFrom, W.addDays(ovFrom, 100)).slice(0, 6);
+    const open = new Set(Array.isArray(ui.pcOvOpen) ? ui.pcOvOpen : []);
+    const ovRow = p => {
+      const pl = W.paycheckPlan(p.key); if (!pl) return '';
+      const l = pl.remainingAfterSetAsides, n = pl.bills.length, pn = pl.bills.filter(b => b.s.remaining === 0).length, isOpen = open.has(p.key);
+      return `<div class="pc-ov${isOpen ? ' open' : ''}${p.key === plan.pc.key ? ' cur' : ''}" data-key="${p.key}">
+        <button type="button" class="pc-ov-h" data-act="pcOv" data-key="${p.key}" aria-expanded="${isOpen}">
+          <span class="pc-ov-d"><b>${W.dateLabel(p.date)}</b><span class="tiny faint">${incs.length > 1 ? esc(p.income.name) + ' · ' : ''}${fmt(p.amountCents)} ${p.received ? 'received' : 'paycheck'}</span><span class="tiny faint">${n} bill${n === 1 ? '' : 's'} <b class="num">${fmt(pl.billTotal)}</b> · ${pn} paid</span></span>
+          <span class="pc-ov-l"><span class="tiny faint">Left</span><b class="num ${l < 0 ? 'neg' : 'pos'}">${fmt(l)}</b></span>
+          ${ic('down')}
+        </button>
+        <div class="meter slim"><div class="bar"><i style="width:${pl.billTotal ? Math.round(pl.paid * 100 / pl.billTotal) : 0}%"></i></div></div>
+        ${isOpen ? `<div class="pc-ov-b">${pcLedger(pl)}${pcCategories(pl)}
+          <div class="list pc-bills">${pl.bills.map(({ i, s }) => pcBillRow(i, s, { noCat: true })).join('') || '<p class="small muted">No bills come out of this paycheck.</p>'}</div>
+          ${p.key !== plan.pc.key ? `<button class="btn sm" data-act="pickPc" data-key="${p.key}">Open this paycheck</button>` : ''}</div>` : ''}
+      </div>`;
+    };
     // Two views, both on the page so nothing typed is lost when you switch: This paycheck | Plan ahead
     const ahead = pcPlanSection(); const view = ahead && ui.pcView === 'plan' ? 'plan' : 'now';
     const viewSeg = ahead ? `<div class="seg boxed pc-views" role="group" aria-label="Paychecks view">${[['now', 'This paycheck'], ['plan', 'Plan ahead']].map(([k, l]) => `<button type="button" class="${view === k ? 'on' : ''}" data-act="pcView" data-v="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>` : '';
     return head(actions) + viewSeg + `<div id="pcNow"${view === 'now' ? '' : ' hidden'}>
       <div class="pc-line" role="tablist" aria-label="Paychecks">${pcs.map(stop).join('')}</div>
+      ${note}
       <div class="split pc-split">
         <section class="pc-statement" aria-label="Paycheck statement">
-          <div class="row between"><span class="eyebrow">${W.dateLabel(plan.pc.date, true)} · ${esc(plan.pc.income.name)}</span>${plan.pc.received ? '<span class="pill paid">Received</span>' : '<span class="pill">Expected</span>'}</div>
+          <div class="row between"><span class="eyebrow">${esc(plan.pc.income.name)} paycheck</span>${plan.pc.received ? '<span class="pill paid">Received</span>' : '<span class="pill">Expected</span>'}</div>
+          <h2 class="pc-date">${W.dateLabel(plan.pc.date)}</h2>
+          <div class="small muted pc-when">${when}${covers ? ' · ' + covers : ''}</div>
           <div class="hero-line"><span class="small muted">Left over after bills${plan.setAsideTotal ? ' and set-asides' : ''}</span><div class="big ${left < 0 ? 'neg' : ''}">${fmt(left)}</div></div>
-          <div class="ledger">
-            <div class="kv"><span>Paycheck${plan.pc.received && plan.pc.deposit && plan.pc.deposit.amountCents !== plan.pc.expectedCents ? ` <span class="faint tiny">(expected ${fmt(plan.pc.expectedCents)})</span>` : ''}</span><b>${fmt(plan.pc.amountCents)}</b></div>
-            <div class="kv"><span>${plan.bills.length} bill${plan.bills.length === 1 ? '' : 's'}</span><b>−${fmt(plan.billTotal)}</b></div>
-            ${plan.setAsides.map(s => `<div class="kv"><span>${esc(s.name)} <span class="faint tiny">set aside</span></span><b>−${fmt(s.amountCents)}</b></div>`).join('')}
-            <div class="kv total"><span>Left over</span><span class="num ${left < 0 ? 'neg' : ''}">${fmt(left)}</span></div>
-          </div>
+          ${pcLedger(plan)}
           <div class="row wrap pc-actions">
             ${plan.pc.received ? `<button class="btn sm" data-act="undoCheck" data-key="${plan.pc.key}">${ic('undo')}Undo received</button>` : `<button class="btn sm primary" data-act="receiveCheck" data-key="${plan.pc.key}">${ic('check')}Mark received</button>`}
             <button class="btn sm" data-act="setAsides">Set-asides</button>
@@ -1101,24 +1186,22 @@
         <aside class="pc-aside">
           <span class="eyebrow">Progress</span>
           <div class="pc-progress"><b class="num">${fmt(plan.paid)}</b> <span class="muted">paid of ${fmt(plan.billTotal)}</span></div>
-          <div class="meter"><div class="bar"><i style="width:${paidPct}%"></i></div><div class="legend-line"><span>${plan.bills.filter(b => b.s.remaining === 0).length} of ${plan.bills.length} bills</span><span>${fmt(plan.unpaid)} to go</span></div></div>
+          <div class="meter"><div class="bar"><i style="width:${paidPct}%"></i></div><div class="legend-line"><span>${paidB.length} of ${plan.bills.length} bills</span><span>${fmt(plan.unpaid)} to go</span></div></div>
+          ${plan.bills.length ? `<div class="pc-breakdown"><span class="eyebrow">Cost breakdown</span>${pcCategories(plan)}</div>` : ''}
           ${next ? `<div class="pc-next">
-            <span class="eyebrow">Next check · ${W.shortDate(next.date)}</span>
+            <span class="eyebrow">Next check · ${W.dateLabel(next.date)}</span>
             <div class="kv"><span>Left over after its bills</span><b class="${nplan.remainingAfterSetAsides < 0 ? 'neg' : ''}">${fmt(nplan.remainingAfterSetAsides)}</b></div>
             ${keep ? `<div class="callout red small" style="margin-top:10px">${ic('alert')}<div>Hold back <b>${fmt(keep)}</b> from this check. The ${W.shortDate(next.date)} check comes up short by that much${nplan.setAsideTotal ? ' after set-asides' : ''}.</div></div>` : `<p class="small muted" style="margin:8px 0 0">${ic('check').replace('<svg', '<svg style="width:14px;height:14px;vertical-align:-2px;color:var(--paid)"')} It covers its own bills.</p>`}
           </div>` : ''}
         </aside>
       </div>
       <section class="section" style="margin-top:30px">
-        ${sectionH('Bills on this paycheck', `${plan.bills.length} · ${fmt(plan.billTotal)}`)}
-        ${plan.bills.length ? `<div class="list pc-bills">${plan.bills.map(({ i, s }) => `<div class="pc-bill bill s-${s.status}${W.isAutopay(i) ? ' autopay' : ''}" data-inst="${i.id}">
-          ${tickFor(i, s)}
-          <div class="body"><div class="name"><span class="nm">${esc(i.name)}</span></div><div class="meta"><span class="due">${metaFor(i, s)}</span><span class="cat"> · ${esc(W.catName(i.category))}</span></div></div>
-          <select class="input pc-move" data-act-change="movePc" data-id="${i.id}" aria-label="Which paycheck pays ${esc(i.name)}">${moveOpts(i)}</select>
-          <div class="amt">${fmt(i.amountCents)}${s.paid && s.remaining ? `<span class="sub">${fmt(s.remaining)} left</span>` : ''}</div>
-        </div>`).join('')}</div>
-        <p class="tiny faint" style="margin:10px 0 0">Change "Pay from" to move a bill to another paycheck. A bill only ever comes out of one check.</p>` : `<div class="empty"><b>Nothing assigned</b>No bills come out of this paycheck.</div>`}
+        ${sectionH('Bills on the ' + W.shortDate(plan.pc.date) + ' paycheck', `${plan.bills.length} · ${fmt(plan.billTotal)}`)}
+        ${plan.bills.length ? `${toPay.length ? `<div class="pc-group"><div class="pc-gh"><span>To pay · ${toPay.length}</span><b class="num">${fmt(sumOf(toPay))}</b></div><div class="list pc-bills">${toPay.map(({ i, s }) => pcBillRow(i, s)).join('')}</div></div>` : `<div class="callout small green pc-alldone">${ic('check')}<div><b>Every bill on this paycheck is paid.</b></div></div>`}
+        ${paidB.length ? `<div class="pc-group paid"><div class="pc-gh"><span>Paid · ${paidB.length}</span><b class="num">${fmt(sumOf(paidB))}</b></div><div class="list pc-bills">${paidB.map(({ i, s }) => pcBillRow(i, s)).join('')}</div></div>` : ''}
+        <p class="tiny faint" style="margin:10px 0 0">Tap the circle to mark a bill paid. It shows paid on the Bills tab too. Use Move to pay a bill from another paycheck.</p>` : `<div class="empty"><b>Nothing assigned</b>No bills come out of this paycheck.</div>`}
       </section>
+      ${ovPcs.length > 1 ? `<section class="section pc-overview">${sectionH('Every paycheck', 'Next ' + ovPcs.length)}<p class="small muted" style="margin:0 0 10px">Tap a paycheck to see its cost breakdown and the bills it pays.</p>${ovPcs.map(ovRow).join('')}</section>` : ''}
       ${unassigned.length ? `<section class="section">${sectionH('Not on any paycheck', W.monthLabel(mk))}${unassigned.map(i => `<div class="kv"><span>${esc(i.name)} <span class="faint tiny">· due ${W.shortDate(i.dueDate)}</span></span><span class="row" style="gap:10px"><b class="num">${fmt(i.amountCents)}</b><button class="btn sm" data-act="assign" data-id="${i.id}">Assign</button></span></div>`).join('')}</section>` : ''}
       <div class="grid g2 pc-lists" style="margin-top:30px;gap:36px">
         <section class="section">${sectionH('Jobs & income', 'Add job', 'data-act="addIncome" href="#"')}
@@ -3134,7 +3217,11 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       $$('.pc-views button').forEach(x => { const on = x.dataset.v === v; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
       window.scrollTo(0, 0);
     },
-    pickPc: d => { ui.pcKey = d.key; refresh(); }, pickPcGo: d => { closeAllModals(); ui.pcKey = d.key; go('paychecks'); },
+    // a paycheck you pick stays picked for the rest of the day; after that the plan follows your paychecks again
+    pickPc: d => { ui.pcKey = d.key; ui.pcPickedOn = today(); saveUi(); refresh(); const n = $('#pcNow'); if (n && n.scrollIntoView && window.scrollY > n.offsetTop) n.scrollIntoView({ block: 'start' }); },
+    pickPcGo: d => { closeAllModals(); ui.pcKey = d.key; ui.pcPickedOn = today(); go('paychecks'); },
+    pcNowPc: () => { ui.pcPickedOn = null; saveUi(); refresh(); },
+    pcOv: d => { const s = new Set(Array.isArray(ui.pcOvOpen) ? ui.pcOvOpen : []); if (s.has(d.key)) s.delete(d.key); else s.add(d.key); ui.pcOvOpen = [...s].slice(-12); saveUi(); refresh(); },
     assign: d => assignModal(d.id),
     receiveCheck: d => receiveModal(d.key), undoCheck: d => { W.undoDeposit(d.key); toast('Marked not received'); refresh(); },
     addIncome: () => incomeModal(), editIncome: d => incomeModal(d.id), addExtraIncome: () => extraIncomeModal(),
@@ -3428,7 +3515,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     document.addEventListener('touchstart', e => { const t = e.target.closest && e.target.closest('[data-tip]'); const el = tip(); if (!el) return; if (t) { const r = t.getBoundingClientRect(); el.textContent = t.dataset.tip; el.style.opacity = 1; el.style.left = Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.left)) + 'px'; el.style.top = (r.top - 38) + 'px'; clearTimeout(tip.t); tip.t = setTimeout(() => el.style.opacity = 0, 1800); } }, { passive: true });
     window.addEventListener('hashchange', () => { closeMenu(); render(); });
     document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.sbin) { e.preventDefault(); e.target.blur(); return; } if (e.key === 'Escape') { if (closeMenu.fn) closeMenu(); else if (modalStack.length) modalStack[modalStack.length - 1](); } });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && W.D) { const r = W.runMaintenance(); if (r.created || r.interest) refresh(); else scheduleReminders(); } else S.flush(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && W.D) { const r = W.runMaintenance(); if (r.created || r.interest || render.day !== today()) refresh(); else scheduleReminders(); } else S.flush(); });
     window.addEventListener('pagehide', () => S.flush());
     window.addEventListener('androidpermission', () => refresh());
     window.onAndroidBack = () => { if (closeMenu.fn) { closeMenu(); return true; } if (modalStack.length) { modalStack[modalStack.length - 1](); return true; } if (ui.route !== 'dashboard') { go('dashboard'); return true; } return false; };
@@ -3868,7 +3955,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
         if (S.key && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS && Date.now() - AUTH.external > 10 * 60 * 1000) S.flush().then(() => location.reload());
       });
       let lastGreet = greeting();
-      setInterval(() => { const g = greeting(); if (g !== lastGreet) { lastGreet = g; if (ui.route === 'dashboard' && document.visibilityState === 'visible') refresh(); } }, 60000);
+      setInterval(() => { const g = greeting(); if (g !== lastGreet) { lastGreet = g; if (ui.route === 'dashboard' && document.visibilityState === 'visible') refresh(); } else if (render.day && render.day !== today() && document.visibilityState === 'visible' && !document.querySelector('.overlay')) refresh(); }, 60000);
       let lastDay = today();
       setInterval(() => { if (today() !== lastDay && document.visibilityState === 'visible') { lastDay = today(); W.runMaintenance(); refresh(); } }, 60000);
       window.__wtReady = true;
