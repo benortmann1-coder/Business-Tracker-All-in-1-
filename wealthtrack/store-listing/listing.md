@@ -71,7 +71,7 @@ WealthTrack is for budgeting and tracking. It doesn't move money, offer loans or
 
 ## Contact details
 
-- Email: **[YOUR CONTACT EMAIL]** (required, shown publicly)
+- Email: **wealthtrack.help@outlook.com** (required, shown publicly)
 - Website: optional
 - Privacy policy: `https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/privacy/` (after turning on GitHub Pages, see PLAY-STORE.md step 2)
 
