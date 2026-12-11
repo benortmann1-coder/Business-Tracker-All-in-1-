@@ -90,14 +90,16 @@
 .sp .sp-sum b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sp .sp-sum .sp-eq-r { color: var(--paid); } .sp .sp-sum .sp-eq-r.neg { color: var(--over); }
 .sp .sp-h4 { font-size: 11px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); margin: 14px 0 4px; }
-.sp .sp-bill { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px dotted var(--line-2); }
+.sp .sp-bill { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px dotted var(--line-2); }
 .sp .sp-bill { row-gap: 0; }
 .sp .sp-bill .sp-bn { min-width: 0; overflow-wrap: anywhere; grid-row: span 2; }
+.sp .sp-bill > .tick, .sp .sp-bill > .sp-tk { grid-row: span 2; align-self: center; }
+.sp .sp-bill.is-paid > .tick, .sp .sp-bill.is-paid > .sp-tk { grid-row: auto; }
 .sp .sp-bill.is-paid .sp-bn { grid-row: auto; }
 .sp .sp-bill .num { text-align: right; }
 .sp .sp-bill.is-paid .num { color: var(--ink-3); text-decoration: line-through; }
-.sp .sp-bill .sp-fund-btn { grid-column: 2; justify-self: end; font-size: 13px; min-height: 40px; padding: 0 2px; }
-.sp .sp-bill .sp-fund { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.sp .sp-bill .sp-fund-btn { grid-column: 3; justify-self: end; font-size: 13px; min-height: 40px; padding: 0 2px; }
+.sp .sp-bill .sp-fund { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; }
 .sp .sp-bill .sp-fund span { flex: none; font-size: 12.5px; color: var(--ink-3); }
 .sp .sp-bill .sp-fund select { height: 40px; font-size: 16px; min-width: 0; flex: 1; }
 .sp .sp-moved { background: var(--partial-soft); color: var(--partial); }
@@ -166,11 +168,21 @@
     const nameOf = t => { const q = pcs.find(z => z.key === t.key); const n = (q && q.incomeName) || t.incomeName || ''; return 'The ' + short(t.date) + ' paycheck' + (n ? ' · ' + n : '') + (t.automatic && t.key !== p.key ? ' (automatic)' : ''); };
     return ts.map(t => `<option value="${esc(t.key)}"${t.key === p.key ? ' selected' : ''}>${esc(nameOf(t))}</option>`).join('');
   }
+  // the same paid circle as the Bills tab and This paycheck: marking a bill paid here shows paid everywhere
+  function tickHtml(b, paid) {
+    const inst = window.WT && WT.D && WT.D.instances ? WT.D.instances[b.instId] : null;
+    const auto = !!inst && typeof WT.isAutopay === 'function' && WT.isAutopay(inst);
+    if (auto) return paid ? `<span class="tick done sp-tk" role="img" aria-label="${esc(b.name)} was auto-paid">${ic('check')}</span>` : `<span class="tick auto sp-tk" role="img" aria-label="${esc(b.name)} auto-pays on ${esc(short(b.dueDate))}">${ic('repeat')}</span>`;
+    if (!inst) return '<span class="sp-tk"></span>';
+    return paid ? `<button type="button" class="tick done" data-act="paidMenu" data-id="${esc(b.instId)}" aria-label="${esc(b.name)} is paid">${ic('check')}</button>`
+      : `<button type="button" class="tick" data-act="markPaid" data-id="${esc(b.instId)}" aria-label="Mark ${esc(b.name)} paid" title="Mark paid">${ic('check')}</button>`;
+  }
   function billRow(b, p, pcs) {
     const paid = !!b.paid, rem = num(b.remaining), amt = num(b.amount);
     const moved = Object.prototype.hasOwnProperty.call(draft.moves, b.instId);
     const partly = !paid && rem < amt && rem > 0;
     return `<div class="sp-bill${paid ? ' is-paid' : ''}" data-inst="${esc(b.instId)}" data-paid="${paid ? 1 : 0}" data-amt="${paid ? 0 : rem}">
+      ${tickHtml(b, paid)}
       <div class="sp-bn"><b>${esc(b.name)}</b> ${paid ? '<span class="pill paid">Paid</span>' : ''}${moved ? ' <span class="pill sp-moved">Moved · not saved</span>' : ''}
         <div class="tiny faint">Due ${esc(short(b.dueDate))}${paid ? ' · already paid, not counted again' : partly ? ' · ' + fmt(amt - rem) + ' of ' + fmt(amt) + ' paid' : ''}${b.kind === 'debt' ? ' · debt payment' : b.essential === false ? ' · optional' : ''}</div></div>
       <b class="num">${fmt(paid ? amt : rem)}</b>
@@ -234,7 +246,7 @@
     if (!list.length) return '';
     const opts = '<option value="">Pick a paycheck…</option>' + pcs.map(q => `<option value="${esc(q.key)}">${esc('The ' + short(q.date) + ' paycheck · ' + (q.incomeName || 'Paycheck'))}</option>`).join('');
     return `<div class="panel sp-card sp-unassigned"><div class="sp-h4" style="margin-top:0">Overdue bills not in a paycheck yet</div>
-      ${list.map(x => `<div class="sp-bill" data-inst="${esc(x.instId)}"><div class="sp-bn"><b>${esc(x.name)}</b><div class="tiny neg">Was due ${esc(short(x.dueDate))}</div></div><b class="num">${fmt(x.remaining)}</b>
+      ${list.map(x => `<div class="sp-bill" data-inst="${esc(x.instId)}">${tickHtml(x, false)}<div class="sp-bn"><b>${esc(x.name)}</b><div class="tiny neg">Was due ${esc(short(x.dueDate))}</div></div><b class="num">${fmt(x.remaining)}</b>
         <label class="sp-fund"><span>Fund from</span><select class="input" data-act-change="spMove" data-inst="${esc(x.instId)}" aria-label="Fund ${esc(x.name)} from which paycheck">${opts}</select></label></div>`).join('')}</div>`;
   }
   function pcInner() {

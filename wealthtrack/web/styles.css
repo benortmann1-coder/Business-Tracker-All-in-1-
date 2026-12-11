@@ -559,8 +559,50 @@ button, .btn, .chip, .pay-btn, a, label.check, .cal .day { -webkit-tap-highlight
 .pc-progress b { font-size: 22px; font-weight: 650; }
 .pc-next { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
 .pc-next .kv { margin-top: 4px; }
-.pc-bill { grid-template-columns: auto minmax(0, 1fr) 190px 96px; }
-.pc-bill .pc-move { height: 32px; font-size: 13px; }
+.pc-bill { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; }
+.pc-bill .pc-mv { min-height: 36px; padding: 0 10px; font-size: 12.5px; color: var(--ink-3); }
+.pc-bill .paid-on { color: var(--paid); font-weight: 600; }
+.pc-group.paid .pc-bill .nm, .pc-group.paid .pc-bill .amt { color: var(--ink-3); }
+.pc-group.paid .pc-bill .amt { text-decoration: line-through; }
+.pc-gh { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin: 14px 0 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.pc-gh b { font-size: 13px; letter-spacing: 0; color: var(--ink-2); }
+.pc-date { font-family: var(--display); font-size: 24px; font-weight: 650; line-height: 1.15; margin: 6px 0 2px; letter-spacing: -.01em; }
+.pc-when { margin-bottom: 2px; }
+.pc-stop .wd { font-size: 11px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.pc-stop .wd b { color: var(--brand-ink); }
+.pc-moved { margin: -10px 0 18px; }
+.pc-moved .link { font-weight: 600; }
+.pc-alldone { margin-top: 10px; }
+.pc-breakdown { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.pc-cats { margin-top: 8px; }
+.pc-catbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); margin-bottom: 8px; }
+.pc-catbar i { display: block; height: 100%; min-width: 2px; }
+.pc-catbar i + i { border-left: 1px solid var(--surface); }
+.pc-catbar i.sa { background: var(--ink-3); opacity: .45; }
+.pc-catbar i.left { background: transparent; }
+.pc-cat { padding: 5px 0 !important; font-size: 13.5px; }
+.pc-cat .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: 0; }
+.pc-overview { margin-top: 30px; }
+.pc-overview.pc-top { margin: 0 0 26px; }
+.pc-overview .month-sel { margin: 4px 0 12px; }
+.pc-msum .kv b, .pc-msum .kv .num { white-space: nowrap; }
+.pc-third { margin-bottom: 10px; }
+.pc-msum { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 14px; }
+.pc-ov-no { font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-ink); }
+.pc-ov { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); margin-bottom: 10px; overflow: hidden; }
+.pc-ov.cur { border-color: var(--brand); }
+.pc-ov-h { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; gap: 12px; align-items: center; padding: 12px 14px 8px; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); font: inherit; min-height: 52px; }
+.pc-ov-h > span { display: grid; gap: 1px; }
+.pc-ov-l { text-align: right; justify-items: end; }
+.pc-ov-d b { white-space: nowrap; }
+.pc-ov-d .tiny b { color: var(--ink-2); font-weight: 600; }
+.pc-ov-h svg { width: 16px; height: 16px; color: var(--ink-3); transition: transform .15s; }
+.pc-ov.open .pc-ov-h svg { transform: rotate(180deg); }
+.pc-ov .meter.slim { padding: 0 14px 10px; }
+.pc-ov .meter.slim .bar { height: 4px; }
+.pc-ov-b { padding: 0 14px 14px; border-top: 1px solid var(--line); }
+.pc-ov-b .ledger { margin-top: 6px; }
+.pc-ov-b .pc-bills { margin: 6px 0 10px; }
 .pc-lists .section { margin-top: 0; }
 .pc-lists .kv { align-items: center; }
 .ink { color: var(--ink); font-weight: 600; }
@@ -569,11 +611,12 @@ button, .btn, .chip, .pay-btn, a, label.check, .cal .day { -webkit-tap-highlight
   .pc-statement { padding: 16px 16px 14px; }
   .pc-statement .big { font-size: 36px; }
   .pc-stop { min-width: 104px; }
-  .pc-bill { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "t b a" "t s s"; row-gap: 8px; }
-  .pc-bill > .tick { grid-area: t; align-self: start; margin-top: -2px; }
+  .pc-bill { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "t b a" "t b m"; row-gap: 0; }
+  .pc-bill > .tick { grid-area: t; align-self: center; }
   .pc-bill > .body { grid-area: b; }
   .pc-bill > .amt { grid-area: a; }
-  .pc-bill > .pc-move { grid-area: s; height: 44px; width: 100%; font-size: 16px; }
+  .pc-bill > .pc-mv { grid-area: m; justify-self: end; min-height: 32px; margin-right: -8px; }
+  .pc-ov-h { grid-template-columns: minmax(0, 1fr) auto 16px; gap: 10px; padding: 12px 12px 8px; }
   .pc-lists { grid-template-columns: 1fr !important; gap: 26px !important; }
 }
 /* expenses ledger */
