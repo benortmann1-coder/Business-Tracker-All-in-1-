@@ -171,7 +171,7 @@
     (AFTER[ui.route] || (() => { }))();
     saveUi();
   }
-  function refresh() { try { W.applyAutopay(); } catch (e) { console.error(e); } render.keepScroll = true; render(); scheduleReminders(); }
+  function refresh() { try { W.applyAutopay(); W.applyAutoReceive(); } catch (e) { console.error(e); } render.keepScroll = true; render(); scheduleReminders(); }
 
   // ------------------------------------------------------------ toasts / modals / menus
   function toast(msg, opts) {
@@ -1181,17 +1181,19 @@
     const ahead = pcPlanSection(); const view = ahead && ui.pcView === 'plan' ? 'plan' : 'now';
     const viewSeg = ahead ? `<div class="seg boxed pc-views" role="group" aria-label="Paychecks view">${[['now', 'This paycheck'], ['plan', 'Plan ahead']].map(([k, l]) => `<button type="button" class="${view === k ? 'on' : ''}" data-act="pcView" data-v="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>` : '';
     return head(actions) + viewSeg + `<div id="pcNow"${view === 'now' ? '' : ' hidden'}>
+      <section class="section pc-overview pc-top">${sectionH('Paychecks by month', W.monthLabel(pcM))}${monthPick}${monthSum}
+        ${ovPcs.length ? `<p class="small muted" style="margin:12px 0 10px">Tap a paycheck to see its cost breakdown and the bills it pays.</p>${ovPcs.map(ovRow).join('')}` : `<div class="empty"><b>No paychecks in ${W.monthLabel(pcM)}</b>None of your jobs pays in this month.</div>`}</section>
       <div class="pc-line" role="tablist" aria-label="Paychecks">${pcs.map(stop).join('')}</div>
       ${note}
       <div class="split pc-split">
         <section class="pc-statement" aria-label="Paycheck statement">
-          <div class="row between"><span class="eyebrow">${esc(plan.pc.income.name)} paycheck</span>${plan.pc.received ? '<span class="pill paid">Received</span>' : '<span class="pill">Expected</span>'}</div>
+          <div class="row between"><span class="eyebrow">${esc(plan.pc.income.name)} paycheck</span>${plan.pc.received ? `<span class="pill paid">${plan.pc.deposit && plan.pc.deposit.auto ? 'Received on payday' : 'Received'}</span>` : '<span class="pill">Expected</span>'}</div>
           <h2 class="pc-date">${W.dateLabel(plan.pc.date)}</h2>
           <div class="small muted pc-when">${when}${covers ? ' · ' + covers : ''}</div>
           <div class="hero-line"><span class="small muted">Left over after bills${plan.setAsideTotal ? ' and set-asides' : ''}</span><div class="big ${left < 0 ? 'neg' : ''}">${fmt(left)}</div></div>
           ${pcLedger(plan)}
           <div class="row wrap pc-actions">
-            ${plan.pc.received ? `<button class="btn sm" data-act="undoCheck" data-key="${plan.pc.key}">${ic('undo')}Undo received</button>` : `<button class="btn sm primary" data-act="receiveCheck" data-key="${plan.pc.key}">${ic('check')}Mark received</button>`}
+            ${plan.pc.received ? `<button class="btn sm" data-act="receiveCheck" data-key="${plan.pc.key}">Change amount</button><button class="btn sm ghost" data-act="undoCheck" data-key="${plan.pc.key}">${ic('undo')}Undo received</button>` : `<button class="btn sm primary" data-act="receiveCheck" data-key="${plan.pc.key}">${ic('check')}Mark received</button>`}
             <button class="btn sm" data-act="setAsides">Set-asides</button>
             <button class="btn sm ghost" data-act="editIncome" data-id="${plan.pc.incomeId}">Edit job</button>
           </div>
@@ -1214,11 +1216,11 @@
         ${paidB.length ? `<div class="pc-group paid"><div class="pc-gh"><span>Paid · ${paidB.length}</span><b class="num">${fmt(sumOf(paidB))}</b></div><div class="list pc-bills">${paidB.map(({ i, s }) => pcBillRow(i, s)).join('')}</div></div>` : ''}
         <p class="tiny faint" style="margin:10px 0 0">Tap the circle to mark a bill paid. It shows paid on the Bills tab too. Use Move to pay a bill from another paycheck.</p>` : `<div class="empty"><b>Nothing assigned</b>No bills come out of this paycheck.</div>`}
       </section>
-      <section class="section pc-overview">${sectionH('Paychecks by month', W.monthLabel(pcM))}${monthPick}${monthSum}
-        ${ovPcs.length ? `<p class="small muted" style="margin:12px 0 10px">Tap a paycheck to see its cost breakdown and the bills it pays.</p>${ovPcs.map(ovRow).join('')}` : `<div class="empty"><b>No paychecks in ${W.monthLabel(pcM)}</b>None of your jobs pays in this month.</div>`}</section>
+
       ${unassigned.length ? `<section class="section">${sectionH('Not on any paycheck', W.monthLabel(mk))}${unassigned.map(i => `<div class="kv"><span>${esc(i.name)} <span class="faint tiny">· due ${W.shortDate(i.dueDate)}</span></span><span class="row" style="gap:10px"><b class="num">${fmt(i.amountCents)}</b><button class="btn sm" data-act="assign" data-id="${i.id}">Assign</button></span></div>`).join('')}</section>` : ''}
       <div class="grid g2 pc-lists" style="margin-top:30px;gap:36px">
         <section class="section">${sectionH('Jobs & income', 'Add job', 'data-act="addIncome" href="#"')}
+          <div class="kv pc-autorec"><span><b class="ink">Mark paychecks received on payday</b><span class="tiny faint" style="display:block">Each payday is recorded for the expected amount. Use Change amount if it was different.</span></span><label class="switch"><input type="checkbox" data-act-change="autoReceive" aria-label="Mark paychecks received on payday" ${W.settings().autoReceive === false ? '' : 'checked'}><span></span></label></div>
           ${incs.map(x => `<div class="kv"><span><b class="ink">${esc(x.name)}</b>${x.employer ? ` <span class="faint">· ${esc(x.employer)}</span>` : ''}<span class="tiny faint" style="display:block">${W.SCHED[x.schedule]}${x.kind === 'gross' && x.grossCents ? ' · gross ' + fmt(x.grossCents) : ''}${x.endDate ? ' · ended' : ''}</span></span><span class="row" style="gap:10px"><b class="num">${fmt(W.expectedNet(x))}</b><button class="btn sm ghost" data-act="editIncome" data-id="${x.id}">Edit</button></span></div>`).join('')}
         </section>
         <section class="section">${sectionH('Bonuses & extra income', 'Add', 'data-act="addExtraIncome" href="#"')}
@@ -1270,7 +1272,7 @@
   }
   function receiveModal(key) {
     const pc = W.paycheck(key);
-    modal({ title: 'Paycheck received', submit: 'Save', body: `<div class="form-grid">${field('Amount deposited', moneyInput('amount', pc.expectedCents, 'autofocus'))}${field('Deposit date', `<input class="input" type="date" name="date" value="${pc.date <= today() ? pc.date : today()}">`)}${field('Into account', `<select class="input" name="acc">${W.accounts().map(a => opt(a.id, a.name, pc.income.accountId)).join('')}</select>`)}${field('Note', `<input class="input" name="note">`)}</div>`, onSubmit: f => { W.recordDeposit(key, { amountCents: needMoney(f.amount), date: needDate(f.date), accountId: f.acc, note: f.note }); toast('Paycheck recorded'); refresh(); } });
+    modal({ title: 'Paycheck received', submit: 'Save', body: `<div class="form-grid">${field('Amount deposited', moneyInput('amount', pc.deposit ? pc.deposit.amountCents : pc.expectedCents, 'autofocus'))}${field('Deposit date', `<input class="input" type="date" name="date" value="${pc.date <= today() ? pc.date : today()}">`)}${field('Into account', `<select class="input" name="acc">${W.accounts().map(a => opt(a.id, a.name, pc.income.accountId)).join('')}</select>`)}${field('Note', `<input class="input" name="note">`)}</div>`, onSubmit: f => { W.recordDeposit(key, { amountCents: needMoney(f.amount), date: needDate(f.date), accountId: f.acc, note: f.note }); toast('Paycheck recorded'); refresh(); } });
   }
   function extraIncomeModal() {
     modal({ title: 'Add bonus / extra income', submit: 'Add', body: `<div class="form-grid">${field('Type', `<select class="input" name="type">${['bonus', 'overtime', 'side job', 'refund', 'gift', 'other'].map(t => opt(t, t[0].toUpperCase() + t.slice(1))).join('')}</select>`)}${field('Amount', moneyInput('amount', null, 'autofocus'))}${field('Date', `<input class="input" type="date" name="date" value="${today()}">`)}${field('Into account', `<select class="input" name="acc">${W.accounts().map(a => opt(a.id, a.name, W.defaultAccountId())).join('')}</select>`)}${field('From job (optional)', `<select class="input" name="inc"><option value="">—</option>${W.list('incomes').map(i => opt(i.id, i.name)).join('')}</select>`)}${field('Note', `<input class="input" name="note">`)}</div>`, onSubmit: f => { W.addExtraIncome({ type: f.type, amountCents: needMoney(f.amount), date: needDate(f.date), accountId: f.acc, incomeId: f.inc || null, note: f.note }); toast('Income added'); refresh(); } });
@@ -3369,6 +3371,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     proPreview: el => { PRO.setPreviewFree(el.checked); toast(el.checked ? 'Previewing as a free user. Pro features are locked in this account.' : 'Preview off. Every feature is unlocked again.'); refresh(); },
     remTime: el => { const r = W.settings().reminders; const [h, m] = el.value.split(':').map(Number); r.hour = h; r.minute = W.remindersPro() ? m : 0; W.saveSettings({ reminders: r }); scheduleReminders(); },
     remOverdue: el => { const r = W.settings().reminders; r.overdueDaily = el.checked && W.remindersPro(); W.saveSettings({ reminders: r }); scheduleReminders(); },
+    autoReceive: el => { const on = !!el.checked; W.saveSettings(on ? { autoReceive: true, autoReceiveFrom: today() } : { autoReceive: false }); toast(on ? 'Paychecks are marked received on payday' : 'Paychecks are no longer marked received automatically'); refresh(); },
     dueSoon: el => { W.saveSettings({ dueSoonDays: Math.max(1, Math.min(30, +el.value || 7)) }); },
     restoreFile: el => { restoreFile(el.files[0]); el.value = ''; },
     upPaid: el => { ui.upPaid = el.checked; refresh(); },
@@ -3529,7 +3532,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     document.addEventListener('touchstart', e => { const t = e.target.closest && e.target.closest('[data-tip]'); const el = tip(); if (!el) return; if (t) { const r = t.getBoundingClientRect(); el.textContent = t.dataset.tip; el.style.opacity = 1; el.style.left = Math.max(8, Math.min(window.innerWidth - el.offsetWidth - 8, r.left)) + 'px'; el.style.top = (r.top - 38) + 'px'; clearTimeout(tip.t); tip.t = setTimeout(() => el.style.opacity = 0, 1800); } }, { passive: true });
     window.addEventListener('hashchange', () => { closeMenu(); render(); });
     document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.sbin) { e.preventDefault(); e.target.blur(); return; } if (e.key === 'Escape') { if (closeMenu.fn) closeMenu(); else if (modalStack.length) modalStack[modalStack.length - 1](); } });
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && W.D) { const r = W.runMaintenance(); if (r.created || r.interest || render.day !== today()) refresh(); else scheduleReminders(); } else S.flush(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && W.D) { const r = W.runMaintenance(); if (r.created || r.interest || r.received || render.day !== today()) refresh(); else scheduleReminders(); } else S.flush(); });
     window.addEventListener('pagehide', () => S.flush());
     window.addEventListener('androidpermission', () => refresh());
     window.onAndroidBack = () => { if (closeMenu.fn) { closeMenu(); return true; } if (modalStack.length) { modalStack[modalStack.length - 1](); return true; } if (ui.route !== 'dashboard') { go('dashboard'); return true; } return false; };

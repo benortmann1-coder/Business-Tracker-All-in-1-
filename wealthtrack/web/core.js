@@ -674,6 +674,22 @@
     }
     return n;
   };
+  // Paychecks are marked received on their payday, for the expected amount, into the job's account.
+  // Only paydays on or after the day this started (settings.autoReceiveFrom) count, so turning it on never
+  // adds old paychecks to your balances. A paycheck with any deposit on record, even one you undid, is left alone.
+  WT.applyAutoReceive = function (today) {
+    today = today || todayStr(); const s = WT.settings(); if (!s || s.autoReceive === false) return 0;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s.autoReceiveFrom || '')) { WT.saveSettings({ autoReceiveFrom: today }); }
+    const from = s.autoReceiveFrom > addDays(today, -60) ? s.autoReceiveFrom : addDays(today, -60);
+    if (from > today) return 0;
+    const had = new Set(vals('deposits').map(x => x.key)); let n = 0;
+    for (const pc of WT.paychecksBetween(from, today)) {
+      if (had.has(pc.key)) continue;
+      save('deposits', { id: 'dep_auto_' + pc.key.replace(/[^A-Za-z0-9_-]/g, '_'), key: pc.key, incomeId: pc.incomeId, payDate: pc.date, date: pc.date, amountCents: pc.expectedCents, accountId: pc.income.accountId || WT.defaultAccountId(), note: 'Received automatically on payday', auto: true, voided: false });
+      had.add(pc.key); n++;
+    }
+    return n;
+  };
   WT.markPaid = function (instId, date) {
     const i = WT.D.instances[instId]; if (!i) return null;
     const rem = i.amountCents - instPaid(instId);
@@ -1190,8 +1206,9 @@
     today = today || todayStr();
     const created = WT.ensureGenerated(addMonthKey(monthOf(today), 1));
     const autopaid = WT.applyAutopay(today);
+    const received = WT.applyAutoReceive(today);
     const interest = WT.accrueInterest(today);
-    return { created, interest, autopaid };
+    return { created, interest, autopaid, received };
   };
 
   // ---------------------------------------------------------------- integrity check

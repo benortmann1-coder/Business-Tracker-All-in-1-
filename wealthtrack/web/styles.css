@@ -583,6 +583,7 @@ button, .btn, .chip, .pay-btn, a, label.check, .cal .day { -webkit-tap-highlight
 .pc-cat { padding: 5px 0 !important; font-size: 13.5px; }
 .pc-cat .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: 0; }
 .pc-overview { margin-top: 30px; }
+.pc-overview.pc-top { margin: 0 0 26px; }
 .pc-overview .month-sel { margin: 4px 0 12px; }
 .pc-msum .kv b, .pc-msum .kv .num { white-space: nowrap; }
 .pc-third { margin-bottom: 10px; }

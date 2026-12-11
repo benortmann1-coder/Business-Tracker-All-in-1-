@@ -34,10 +34,11 @@ Each install keeps its own data. The Android app, Chrome on your laptop and Safa
   - Each paycheck shows its date, the days until (or since) payday, and which due dates it covers.
   - Bills on a paycheck are split into To pay and Paid, each with its total. Mark a bill paid there, on Plan ahead or on the Bills tab and it shows paid in all three.
   - Cost breakdown for every paycheck: paycheck, bills paid, bills still to pay, set-asides and what's left, plus the bills added up by category.
-  - **Paychecks by month**: pick a month and see Paycheck 1, 2 (and 3 in a three-paycheck month) with the month's total pay, bills, set-asides and what's left. Tap a paycheck to see its breakdown and bills.
+  - **Paychecks by month** (top of the page): pick a month and see Paycheck 1, 2 (and 3 in a three-paycheck month) with the month's total pay, bills, set-asides and what's left. Tap a paycheck to see its breakdown and bills.
   - Each bill is automatically assigned to the last paycheck before its due date. Use Move to pay it from a different check.
   - Per-paycheck set-asides, such as food and gas.
   - Shows what's left from each check and warns you when the *next* check will come up short.
+  - Paychecks are marked received on their payday, for the expected amount (switch under Jobs & income). Use Change amount if the deposit was different; Undo received sticks. Only paydays from the day it was turned on count.
   - Records deposits, plus bonuses and overtime.
 - **Expenses.**
   - Categories, including custom ones, and receipt photos.
