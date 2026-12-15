@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var NAME = 'wt_consent', YEAR = 365 * 24 * 3600, waiting = [];
-  var CF_TOKEN = ''; // Cloudflare Web Analytics site token; empty = no statistics
+  var CF_TOKEN = 'a26f86bc9f0b40d4af9d7f5b9232917f'; // Cloudflare Web Analytics site token; empty = no statistics
   function read() {
     try { var m = document.cookie.match(/(?:^|;\s*)wt_consent=(accepted|declined)/); return m ? m[1] : null; } catch (e) { return null; } // cookies blocked
   }
