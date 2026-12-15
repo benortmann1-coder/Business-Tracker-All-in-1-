@@ -1,0 +1,55 @@
+/* WealthTrack website cookie choice.
+ *
+ * Shows a small banner until the visitor picks Accept or Decline, then remembers the answer for a
+ * year in one cookie, "wt_consent" (accepted | declined). Nothing else is stored and nothing is
+ * tracked today. If analytics are added later, start them only from WTConsent.onAccept(), so they
+ * never run for visitors who declined or haven't chosen.
+ * Any element with data-cookie-settings reopens the banner (e.g. the footer's "Cookie settings").
+ */
+(function () {
+  'use strict';
+  var NAME = 'wt_consent', YEAR = 365 * 24 * 3600, waiting = [];
+  function read() {
+    try { var m = document.cookie.match(/(?:^|;\s*)wt_consent=(accepted|declined)/); return m ? m[1] : null; } catch (e) { return null; } // cookies blocked
+  }
+  function write(v) {
+    try { document.cookie = NAME + '=' + v + '; Max-Age=' + YEAR + '; Path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { /* cookies blocked: the banner shows again next visit */ }
+  }
+  var api = window.WTConsent = {
+    get: read,
+    onAccept: function (fn) { if (read() === 'accepted') fn(); else waiting.push(fn); },
+  };
+
+  var css = '.wt-cookie{position:fixed;left:16px;right:16px;bottom:16px;z-index:50;max-width:560px;margin:0 auto;background:var(--card,#fff);color:var(--ink,#1c1917);border:1px solid var(--line,#e7e5e4);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:16px 18px;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
+    '.wt-cookie p{margin:0 0 12px}.wt-cookie a{color:var(--brand,#16a34a)}' +
+    '.wt-cookie .row{display:flex;gap:10px;flex-wrap:wrap}' +
+    '.wt-cookie button{min-height:44px;padding:0 18px;border-radius:10px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;border:1px solid var(--line,#e7e5e4);background:transparent;color:inherit}' +
+    '.wt-cookie button.yes{background:var(--brand-d,#15803d);border-color:transparent;color:#fff}' +
+    '.wt-cookie button:focus-visible{outline:3px solid var(--brand,#16a34a);outline-offset:2px}';
+
+  function banner() {
+    if (document.querySelector('.wt-cookie')) return;
+    if (!document.getElementById('wt-cookie-css')) { var s = document.createElement('style'); s.id = 'wt-cookie-css'; s.textContent = css; document.head.appendChild(s); }
+    var base = (document.currentScript && document.currentScript.dataset.base) || window.WT_COOKIE_BASE || '';
+    var el = document.createElement('div');
+    el.className = 'wt-cookie'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Cookie choice');
+    el.innerHTML = '<p>This site uses one cookie to remember your choice. We don\'t use any tracking or advertising cookies today. If we add visitor statistics later, they\'ll only run if you accept. <a href="' + base + 'privacy/#cookies">Learn more</a></p>' +
+      '<div class="row"><button type="button" class="yes">Accept</button><button type="button" class="no">Decline</button></div>';
+    el.querySelector('.yes').onclick = function () { choose('accepted', el); };
+    el.querySelector('.no').onclick = function () { choose('declined', el); };
+    document.body.appendChild(el);
+  }
+  function choose(v, el) {
+    write(v); el.remove();
+    if (v === 'accepted') { var fns = waiting; waiting = []; fns.forEach(function (f) { try { f(); } catch (e) { /* keep the page working */ } }); }
+  }
+  window.WT_COOKIE_BASE = (document.currentScript && document.currentScript.dataset.base) || '';
+  function start() {
+    if (!read()) banner();
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('[data-cookie-settings]');
+      if (t) { e.preventDefault(); banner(); }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
