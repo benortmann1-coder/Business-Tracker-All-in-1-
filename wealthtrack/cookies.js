@@ -1,14 +1,16 @@
 /* WealthTrack website cookie choice.
  *
  * Shows a small banner until the visitor picks Accept or Decline, then remembers the answer for a
- * year in one cookie, "wt_consent" (accepted | declined). Nothing else is stored and nothing is
- * tracked today. If analytics are added later, start them only from WTConsent.onAccept(), so they
- * never run for visitors who declined or haven't chosen.
+ * year in one cookie, "wt_consent" (accepted | declined).
+ * Visitor statistics (Cloudflare Web Analytics, no cookies) load only after Accept, through
+ * WTConsent.onAccept(), so they never run for visitors who declined or haven't chosen.
+ * Paste the site token from Cloudflare (Web Analytics → your site → Manage site) into CF_TOKEN.
  * Any element with data-cookie-settings reopens the banner (e.g. the footer's "Cookie settings").
  */
 (function () {
   'use strict';
   var NAME = 'wt_consent', YEAR = 365 * 24 * 3600, waiting = [];
+  var CF_TOKEN = ''; // Cloudflare Web Analytics site token; empty = no statistics
   function read() {
     try { var m = document.cookie.match(/(?:^|;\s*)wt_consent=(accepted|declined)/); return m ? m[1] : null; } catch (e) { return null; } // cookies blocked
   }
@@ -33,7 +35,7 @@
     var base = (document.currentScript && document.currentScript.dataset.base) || window.WT_COOKIE_BASE || '';
     var el = document.createElement('div');
     el.className = 'wt-cookie'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Cookie choice');
-    el.innerHTML = '<p>This site uses one cookie to remember your choice. We don\'t use any tracking or advertising cookies today. If we add visitor statistics later, they\'ll only run if you accept. <a href="' + base + 'privacy/#cookies">Learn more</a></p>' +
+    el.innerHTML = '<p>We\'d like to count visits with Cloudflare Web Analytics, which uses no cookies and doesn\'t follow you to other sites. It only runs if you accept. One cookie remembers your choice. <a href="' + base + 'privacy/#cookies">Learn more</a></p>' +
       '<div class="row"><button type="button" class="yes">Accept</button><button type="button" class="no">Decline</button></div>';
     el.querySelector('.yes').onclick = function () { choose('accepted', el); };
     el.querySelector('.no').onclick = function () { choose('declined', el); };
@@ -44,7 +46,15 @@
     if (v === 'accepted') { var fns = waiting; waiting = []; fns.forEach(function (f) { try { f(); } catch (e) { /* keep the page working */ } }); }
   }
   window.WT_COOKIE_BASE = (document.currentScript && document.currentScript.dataset.base) || '';
+  function stats() {
+    if (!CF_TOKEN || document.getElementById('wt-stats')) return;
+    var s = document.createElement('script');
+    s.id = 'wt-stats'; s.defer = true; s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+    s.setAttribute('data-cf-beacon', JSON.stringify({ token: CF_TOKEN }));
+    document.head.appendChild(s);
+  }
   function start() {
+    api.onAccept(stats);
     if (!read()) banner();
     document.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('[data-cookie-settings]');
