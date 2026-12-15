@@ -883,6 +883,10 @@ body[data-month] .month-sel .m-label::before { content: ""; display: inline-bloc
 .auth-points { list-style: none; padding: 0; margin: 20px 0 0; text-align: left; display: grid; gap: 9px; font-size: 13.5px; color: var(--ink-2); }
 .auth-points li { display: flex; gap: 9px; align-items: center; }
 .auth-points svg { width: 16px; height: 16px; color: var(--paid); flex: none; stroke-width: 2.4; }
+.auth-points li span { flex: 1; }
+.auth-accept { display: flex; gap: 10px; align-items: flex-start; text-align: left; margin: 18px 0 4px; font-size: 14px; line-height: 1.45; cursor: pointer; min-height: 44px; }
+.auth-accept input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--brand); }
+.auth-sub a { color: var(--brand); font-weight: 600; }
 .auth-links { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 16px; }
 .auth-links .link { font-size: 14px; min-height: 40px; display: inline-flex; align-items: center; cursor: pointer; }
 .auth-links .link.quiet { color: var(--ink-3); font-weight: 550; }
@@ -7037,6 +7041,7 @@ body[data-route="progress"], body[data-route="debts"], body[data-route="goals"] 
   window.WT_isPro = isPro;
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/privacy/'; // also in the Play listing
+  const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/terms/';
   const APP_VERSION = '1.9.7'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
@@ -9819,7 +9824,8 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
         srow('Version', '', `<span class="small">${Bridge && Bridge.appVersion ? 'App ' + esc(Bridge.appVersion()) : 'Version ' + APP_VERSION + ' for web'}</span>`) +
         srow('Bills scheduled through', '', `<span class="small">${W.monthLabel(s.generatedThrough || curMonth())}</span>`) +
         srow('Your privacy', 'Your data is stored only on this device' + (GD.supported() ? ', plus your own Google Drive if you sign in with Google' : '') + '. WealthTrack has no servers and never sees your records.', '') +
-        srow('Privacy policy', 'What stays on your device, what leaves it, and how to delete it.', `<a class="btn sm ghost" href="${PRIVACY_URL}" target="_blank" rel="noopener">${ic('info')}Read the policy</a>`)),
+        srow('Privacy policy', 'What stays on your device, what leaves it, and how to delete it.', `<a class="btn sm ghost" href="${PRIVACY_URL}" target="_blank" rel="noopener">${ic('info')}Read the policy</a>`) +
+        srow('Terms of service', 'The rules for using WealthTrack and WealthTrack Pro.', `<a class="btn sm ghost" href="${TERMS_URL}" target="_blank" rel="noopener">${ic('info')}Read the terms</a>`)),
     };
     return head + `<div class="fade-in">${pages[sec]()}</div>`;
   }
@@ -10828,6 +10834,25 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
   }
 
   // First run (and after Sign out): Google sign-in on Android, then create a PIN, then fingerprint.
+  // Before first use (and again whenever the terms or policy change), the user must accept both.
+  const TERMS_VERSION = '2026-12-15'; // bump when the Terms of Service or Privacy Policy change in a way users must re-accept
+  function acceptTerms() {
+    try { if (AUTH.skip() || localStorage.getItem('wt.termsAccepted') === TERMS_VERSION) return Promise.resolve(); } catch (e) { return Promise.resolve(); }
+    const updated = (() => { try { return !!localStorage.getItem('wt.termsAccepted'); } catch (e) { return false; } })();
+    const page = authPage({ overlay: true });
+    page.set(`<h1>${updated ? 'We\'ve updated our terms' : 'Welcome to WealthTrack'}</h1>
+      <p class="auth-sub">Before you start, please read and accept the <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms of Service</a> and <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+      <ul class="auth-points"><li>${ic('check')}<span>Your money records stay on your device.</span></li><li>${ic('check')}<span>Plans and tips are general guidance, not professional financial advice.</span></li><li>${ic('check')}<span>Keep your own backups: we can't recover lost data.</span></li></ul>
+      <label class="auth-accept"><input type="checkbox" data-terms-ok> <span>I'm 18 or older and I agree to the Terms of Service and Privacy Policy.</span></label>
+      <button type="button" class="btn primary auth-cta" data-auth="accept" disabled>Agree and continue</button>`);
+    const box = page.body.querySelector('[data-terms-ok]'), btn = page.body.querySelector('[data-auth=accept]');
+    box.addEventListener('change', () => { btn.disabled = !box.checked; });
+    return new Promise(res => page.on('accept', () => {
+      if (!box.checked) return;
+      try { localStorage.setItem('wt.termsAccepted', TERMS_VERSION); localStorage.setItem('wt.termsAcceptedAt', new Date().toISOString()); } catch (e) { /* storage blocked: ask again next time */ }
+      page.close(); res();
+    }));
+  }
   async function onboarding() {
     if (S.key || AUTH.skip() || W.settings().guest || W.settings().noPin || await S.lockInfo()) return;
     const page = authPage({ overlay: true });
@@ -11041,7 +11066,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       if (W.settings().monthColors === 'random' && !['seasonal', 'random'].includes(W.settings().theme)) W.saveSettings({ theme: 'random', monthColors: null });
       applyTheme(); shell(); bindGlobal(); billDrag(); render(); scheduleReminders(); addressAutocomplete(); piAutosave();
       try { if (localStorage.getItem(ACC.key('wt.wiped'))) { localStorage.removeItem(ACC.key('wt.wiped')); toast('WealthTrack data was erased after 10 wrong PINs.' + (GD.supported() ? ' If you have a Google Drive backup, restore it in Settings.' : ''), { error: true }); } } catch (e) { /* storage blocked */ }
-      onboarding().then(() => { if (!DEMO.on && window.WTSetupUI && WTSetupUI.maybeStart()) return; /* the tour follows the wizard when it closes */ if (window.WTTour) setTimeout(() => WTTour.maybeStart(), 400); }).catch(err => { console.error(err); toast(err.message || String(err), { error: true }); });
+      acceptTerms().then(onboarding).then(() => { if (!DEMO.on && window.WTSetupUI && WTSetupUI.maybeStart()) return; /* the tour follows the wizard when it closes */ if (window.WTTour) setTimeout(() => WTTour.maybeStart(), 400); }).catch(err => { console.error(err); toast(err.message || String(err), { error: true }); });
       // lock again after 2 minutes away (reload drops the decrypted data from memory)
       let hiddenAt = 0;
       document.addEventListener('click', e => { if (e.target.closest('input[type=file], label')) { const l = e.target.closest('label'); if (!l || l.querySelector('input[type=file]')) AUTH.external = Date.now(); } }, true);
