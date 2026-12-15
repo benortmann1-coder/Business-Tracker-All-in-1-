@@ -22,12 +22,13 @@
     onAccept: function (fn) { if (read() === 'accepted') fn(); else waiting.push(fn); },
   };
 
-  var css = '.wt-cookie{position:fixed;left:16px;right:16px;bottom:16px;z-index:50;max-width:560px;margin:0 auto;background:var(--card,#fff);color:var(--ink,#1c1917);border:1px solid var(--line,#e7e5e4);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:16px 18px;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
-    '.wt-cookie p{margin:0 0 12px}.wt-cookie a{color:var(--brand,#16a34a)}' +
+  var css = '.wt-cookie{position:fixed;left:16px;right:16px;bottom:16px;z-index:50;max-width:560px;margin:0 auto;background:var(--paper,#fdfdfb);color:var(--ink,#1b2230);border:1.5px solid var(--ink,#1b2230);border-radius:4px;box-shadow:0 2px 0 rgba(27,34,48,.12);padding:16px 18px;font:15px/1.5 var(--sans,"Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif)}' +
+    '.wt-cookie p{margin:0 0 12px}.wt-cookie a{color:var(--link,#1d5c3a);text-underline-offset:2px}' +
     '.wt-cookie .row{display:flex;gap:10px;flex-wrap:wrap}' +
-    '.wt-cookie button{min-height:44px;padding:0 18px;border-radius:10px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;border:1px solid var(--line,#e7e5e4);background:transparent;color:inherit}' +
-    '.wt-cookie button.yes{background:var(--brand-d,#15803d);border-color:transparent;color:#fff}' +
-    '.wt-cookie button:focus-visible{outline:3px solid var(--brand,#16a34a);outline-offset:2px}';
+    '.wt-cookie button{min-height:44px;padding:0 18px;border-radius:4px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;border:1.5px solid var(--ink,#1b2230);background:transparent;color:inherit}' +
+    '.wt-cookie button.yes{background:var(--accent,#1d5c3a);border-color:var(--accent,#1d5c3a);color:var(--on-accent,#fff)}' +
+    '.wt-cookie button:hover{text-decoration:underline}' +
+    '.wt-cookie button:focus-visible{outline:2px solid var(--ink,#1b2230);outline-offset:2px}';
 
   function banner() {
     if (document.querySelector('.wt-cookie')) return;

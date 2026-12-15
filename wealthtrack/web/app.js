@@ -23,7 +23,7 @@
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/terms/';
-  const APP_VERSION = '1.9.7'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.9.8'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -267,14 +267,15 @@
     const when = d === 0 ? 'Pay today' : d === 1 ? 'Pay tomorrow' : d <= 14 ? `Pay in ${d} days · by ${md(st.payBy)}` : 'Pay by ' + md(st.payBy);
     return when + ' · due ' + md(i.dueDate);
   }
-  function dueText(i, st) {
+  // noDate: the bill row already shows the due date in its own date column
+  function dueText(i, st, noDate) {
     const d = W.diffDays(today(), i.dueDate);
     if (st.status === 'paid' || st.status === 'skipped') return W.dateLabel(i.dueDate);
     if (d === 0) return 'Due today';
     if (d === 1) return 'Due tomorrow';
-    if (d < 0) return `${-d} day${d === -1 ? '' : 's'} overdue · ${W.shortDate(i.dueDate)}`;
-    if (d <= 14) return `Due in ${d} days · ${W.shortDate(i.dueDate)}`;
-    return 'Due ' + W.dateLabel(i.dueDate);
+    if (d < 0) return `${-d} day${d === -1 ? '' : 's'} overdue` + (noDate ? '' : ` · ${W.shortDate(i.dueDate)}`);
+    if (d <= 14) return `Due in ${d} days` + (noDate ? '' : ` · ${W.shortDate(i.dueDate)}`);
+    return noDate ? 'Upcoming' : 'Due ' + W.dateLabel(i.dueDate);
   }
   function billRow(i, o) {
     o = o || {};
@@ -308,10 +309,11 @@
       : st.status === 'skipped' ? 'Skipped · ' + W.shortDate(i.dueDate)
       : st.payBy ? payByText(i, st) + (st.paid > 0 ? ' · paid ' + fmt(st.paid) + ' ' + paidOnTxt : '')
       : st.missedPayBy ? `<span class="missed-pb">${dueText(i, st)} · missed your ${esc(md(st.missedDate))} pay day</span>` + (st.paid > 0 ? ' · paid ' + fmt(st.paid) + ' ' + paidOnTxt : '')
-      : dueText(i, st) + (st.paid > 0 ? ' · paid ' + fmt(st.paid) + ' ' + paidOnTxt : '');
+      : dueText(i, st, true) + (st.paid > 0 ? ' · paid ' + fmt(st.paid) + ' ' + paidOnTxt : '');
     const catTag = `<span class="cat-tag" style="--c:${W.catColor(i.category)}" title="Category">${esc(W.catName(i.category))}</span>`;
     return `<div class="bill s-${st.status}${auto ? ' autopay' : ''}" data-inst="${i.id}" data-tpl="${esc(i.templateId || '')}">
       ${tick}
+      <div class="dcol" aria-hidden="true"><b>${esc(W.MONTHS[+i.dueDate.slice(5, 7) - 1].slice(0, 3))} ${+i.dueDate.slice(8, 10)}</b><small>${i.dueDate.slice(0, 4)}</small></div>
       <div class="body">
         <div class="name"><span class="nm">${esc(i.name)}</span>${flags.join('')}</div>
         <div class="meta"><span class="due">${dueLine}</span>${pc ? `<span class="pc"> · ${W.shortDate(pc.date)} check</span>` : ''}</div>
@@ -525,11 +527,13 @@
     return `
     <div class="hero-card">
       <div class="hero-main">
-        <div class="hero-top"><span class="hero-eyebrow">Left after ${W.monthLabel(mk).split(' ')[0]} bills</span><span class="hero-chip">${sm.bills.paidCount} of ${sm.bills.count} paid</span></div>
-        <div class="hero-big ${left < 0 ? 'is-neg' : ''}">${fmt(left)}</div>
-        <div class="hero-sentence"><b>${fmt(sm.income.total)}</b> coming in · <b>${fmt(sm.bills.total)}</b> going out to ${sm.bills.count} bills</div>
-        <div class="hero-meter" role="img" aria-label="${pct}% of this month's bills paid"><i style="width:${pct}%"></i></div>
-        <div class="hero-legend"><span>${fmt(sm.bills.paid)} paid</span><span>${fmt(sm.bills.remaining)} to go</span></div>
+        <div class="sum-row"><span>Coming in</span><b class="num">${fmt(sm.income.total)}</b></div>
+        <div class="sum-row"><span>Going out · ${sm.bills.count} bill${sm.bills.count === 1 ? '' : 's'}</span><b class="num">${sm.bills.total ? '−' + fmt(sm.bills.total) : fmt(0)}</b></div>
+        <div class="sum-row total"><span class="hero-eyebrow">Left after ${W.monthLabel(mk).split(' ')[0]} bills</span><b class="hero-big num ${left < 0 ? 'is-neg' : ''}">${fmt(left)}</b></div>
+        ${sm.bills.count && sm.bills.count <= 31
+          ? `<div class="paid-ticks" role="img" aria-label="${sm.bills.paidCount} of ${sm.bills.count} bills paid">${Array.from({ length: sm.bills.count }, (_, i) => `<i class="${i < sm.bills.paidCount ? 'on' : ''}"></i>`).join('')}</div>`
+          : `<div class="hero-meter" role="img" aria-label="${pct}% of this month's bills paid"><i style="width:${pct}%"></i></div>`}
+        <div class="hero-legend"><span class="hero-chip">${sm.bills.paidCount} of ${sm.bills.count} paid</span><span><b class="num">${fmt(sm.bills.paid)}</b> paid · <b class="num">${fmt(sm.bills.remaining)}</b> to go</span></div>
       </div>
       <div class="hero-side">
         <div class="hero-stat"><span>Available now</span><b class="${avail < 0 ? 'is-neg' : ''}">${fmt(avail)}</b><small>${W.accounts().filter(a => a.inAvailable).map(a => esc(a.name) + ' ' + fmt(W.accountBalance(a.id))).join(' · ') || 'No accounts yet'}</small></div>
@@ -660,7 +664,7 @@
   }
   // ------------------------------------------------------------ BILLS
   function viewBills() {
-    const head = `${hubTabs(hubOf('bills'))}<div class="topbar"><div><h1>Bills</h1><div class="sub">Tap the circle to mark a bill paid. Each month keeps its own record.</div></div><div class="row wrap desk-only"><button class="btn primary" data-act="addBill">${ic('plus')}New bill</button></div></div>`;
+    const head = `${hubTabs(hubOf('bills'))}<div class="topbar"><div><h1>Bills</h1><div class="sub">Tap the box to mark a bill paid. Each month keeps its own record.</div></div><div class="row wrap desk-only"><button class="btn primary" data-act="addBill">${ic('plus')}New bill</button></div></div>`;
     const tab = billsTabOf();
     if (tab === 'manage') return head + `<div style="margin-top:16px">${viewManageBills()}</div>`;
     if (tab === 'subs') return head + `<div style="margin-top:16px">${viewSubs()}</div>`;
@@ -1201,7 +1205,7 @@
         ${sectionH('Bills on the ' + W.shortDate(plan.pc.date) + ' paycheck', `${plan.bills.length} · ${fmt(plan.billTotal)}`)}
         ${plan.bills.length ? `${toPay.length ? `<div class="pc-group"><div class="pc-gh"><span>To pay · ${toPay.length}</span><b class="num">${fmt(sumOf(toPay))}</b></div><div class="list pc-bills">${toPay.map(({ i, s }) => pcBillRow(i, s)).join('')}</div></div>` : `<div class="callout small green pc-alldone">${ic('check')}<div><b>Every bill on this paycheck is paid.</b></div></div>`}
         ${paidB.length ? `<div class="pc-group paid"><div class="pc-gh"><span>Paid · ${paidB.length}</span><b class="num">${fmt(sumOf(paidB))}</b></div><div class="list pc-bills">${paidB.map(({ i, s }) => pcBillRow(i, s)).join('')}</div></div>` : ''}
-        <p class="tiny faint" style="margin:10px 0 0">Tap the circle to mark a bill paid. It shows paid on the Bills tab too. Use Move to pay a bill from another paycheck.</p>` : `<div class="empty"><b>Nothing assigned</b>No bills come out of this paycheck.</div>`}
+        <p class="tiny faint" style="margin:10px 0 0">Tap the box to mark a bill paid. It shows paid on the Bills tab too. Use Move to pay a bill from another paycheck.</p>` : `<div class="empty"><b>Nothing assigned</b>No bills come out of this paycheck.</div>`}
       </section>
       ${ovPcs.length > 1 ? `<section class="section pc-overview">${sectionH('Every paycheck', 'Next ' + ovPcs.length)}<p class="small muted" style="margin:0 0 10px">Tap a paycheck to see its cost breakdown and the bills it pays.</p>${ovPcs.map(ovRow).join('')}</section>` : ''}
       ${unassigned.length ? `<section class="section">${sectionH('Not on any paycheck', W.monthLabel(mk))}${unassigned.map(i => `<div class="kv"><span>${esc(i.name)} <span class="faint tiny">· due ${W.shortDate(i.dueDate)}</span></span><span class="row" style="gap:10px"><b class="num">${fmt(i.amountCents)}</b><button class="btn sm" data-act="assign" data-id="${i.id}">Assign</button></span></div>`).join('')}</section>` : ''}
@@ -3596,7 +3600,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     const dark = t === 'dark' || ((t === 'system' || t === 'seasonal' || t === 'random') && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const TH = window.WTThemes; const p = TH ? TH.effective(pal, t || 'system', TH.themesPro()) : 'default';
     if (p !== 'default') document.documentElement.setAttribute('data-palette', p); else document.documentElement.removeAttribute('data-palette');
-    const bar = (p !== 'default' && TH.barColor(p, dark)) || (dark ? '#0b1017' : t === 'blue' ? '#e6eef8' : '#f1f4f9');
+    const bar = (p !== 'default' && TH.barColor(p, dark)) || (dark ? '#13161c' : t === 'blue' ? '#e6eef8' : '#fdfdfb');
     let m = $('meta[name=theme-color]'); if (m) m.setAttribute('content', bar);
     if (Bridge && typeof Bridge.setSystemBars === 'function') { try { Bridge.setSystemBars(bar, !!dark); } catch (e) { /* older app */ } }
   }
