@@ -62,7 +62,7 @@ Pro is $3.99 a month or $29.99 a year (US prices; Google Play shows the price in
 
 Your data is always yours: free JSON backup and restore are included for everyone.
 
-WealthTrack is for budgeting and tracking. It doesn't move money, offer loans or give financial advice.
+WealthTrack is a budgeting and planning tool. It doesn't move money or offer loans. Its budget plans, debt payoff plans and tips are estimates and general guidance based on the numbers you enter, not professional financial advice.
 ```
 
 ## Category and tags
