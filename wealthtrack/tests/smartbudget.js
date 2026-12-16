@@ -62,7 +62,7 @@ const DATA = () => { const canon = v => Array.isArray(v) ? v.map(canon) : v && t
 
   // 1) recommended card
   await go(page, 'smart');
-  ok(!/Something went wrong/.test(await mainText(page)), 'page renders with sample data');
+  ok(!/This page didn/.test(await mainText(page)), 'page renders with sample data');
   // sections: a labeled "Section" dropdown right under the page title, 3 choices, My plan first
   const SEC_CARDS = { plan: ['#sbPlans', '#sbRecSum', '#sbVa', '#sbSug', '#sbHist'], compare: ['#sbWhy', '#sbStrats', '#sbCmp'], customize: ['#sbEdit', '#sbSaved'] };
   const secInfo = () => page.evaluate(() => { const s = document.querySelector('#sbSec'), l = document.querySelector('label[for=sbSec]'), tb = document.querySelector('#main .topbar');
@@ -516,15 +516,15 @@ const DATA = () => { const canon = v => Array.isArray(v) ? v.map(canon) : v && t
 
   // guards: engine missing or throwing
   await page.evaluate(() => { window.__sb = window.WTSmart; window.WTSmart = undefined; WTApp.refresh(); }); await page.waitForTimeout(150);
-  ok(/isn't available/.test(await mainText(page)) && !/Something went wrong/.test(await mainText(page)), 'engine missing: friendly message');
-  await go(page, 'dashboard'); ok(!/Something went wrong/.test(await mainText(page)), 'engine missing: dashboard still works');
+  ok(/isn't available/.test(await mainText(page)) && !/This page didn/.test(await mainText(page)), 'engine missing: friendly message');
+  await go(page, 'dashboard'); ok(!/This page didn/.test(await mainText(page)), 'engine missing: dashboard still works');
   await go(page, 'smart');
   await page.evaluate(() => { window.WTSmart = Object.assign({}, window.__sb, { analyze: () => { throw new Error('boom'); } }); WTApp.refresh(); }); await page.waitForTimeout(150);
   ok(/couldn't work out a plan/.test(await mainText(page)), 'engine throwing: friendly message');
   await page.evaluate(() => { window.WTSmart = Object.assign({}, window.__sb, { recommend: A => Object.assign(window.__sb.recommend(A), { confidence: 'low', showBadge: false, missing: ['Add your take-home pay'] }) }); WTApp.refresh(); }); await page.waitForTimeout(150);
   ok(await page.locator('.sb-cards .sb-card[data-recommended=true]').count() === 0 && await page.locator('#sbCmp .sb-recp').count() === 0 && /Not enough information/.test(await page.locator('#sbWhy').textContent()) && /Add your take-home pay/.test(await page.locator('#sbWhy').textContent()), 'low confidence: no "Recommended for you" badge, missing info listed');
   await page.evaluate(() => { window.WTSmart = Object.assign({}, window.__sb, { breakdown: undefined, forecast: undefined, compareAll: undefined, recommend: undefined, fillExactly: undefined }); WTApp.refresh(); }); await page.waitForTimeout(150);
-  ok(await page.locator('.sb-hero .sb-row').count() === 4 && await page.locator('#sbCmp tbody tr').count() >= 2 && await page.locator('#sbWhy').count() === 1 && !/Something went wrong/.test(await mainText(page)), 'older engine without the v3 functions: page still works with simple fallbacks');
+  ok(await page.locator('.sb-hero .sb-row').count() === 4 && await page.locator('#sbCmp tbody tr').count() >= 2 && await page.locator('#sbWhy').count() === 1 && !/This page didn/.test(await mainText(page)), 'older engine without the v3 functions: page still works with simple fallbacks');
   await page.evaluate(() => { window.WTSmart = Object.assign({}, window.__sb, { suggestions: () => { throw new Error('boom'); } }); WTApp.refresh(); }); await page.waitForTimeout(150);
   ok(await page.locator('.sb-hero').count() === 1 && await page.locator('.sb-custom').count() === 1 && /couldn't be worked out/.test(await mainText(page)), 'one part failing leaves the rest of the page');
   await page.evaluate(() => { window.__pu = window.WTPlanUI; window.WTPlanUI = { ready: true, renderPaychecks: () => { throw new Error('boom'); }, renderDebt: () => '<section class="section" id="spDebtFake">debt</section>' }; window.WTSmart = window.__sb; WTApp.refresh(); }); await page.waitForTimeout(150);
@@ -539,9 +539,9 @@ const DATA = () => { const canon = v => Array.isArray(v) ? v.map(canon) : v && t
   await go(page, 'paychecks/plan');
   ok(await page.locator('#pcPlan .sb-pc, #pcPlan .empty').count() >= 1 && await page.locator('#spPaychecks').count() === 0, 'no WTPlanUI: the Paychecks page falls back to the old paycheck section');
   await page.evaluate(() => { window.WTSmart = Object.assign({}, window.__sb, { analyze: () => { throw new Error('boom'); } }); window.WTPlanUI = window.__pu; WTApp.refresh(); }); await page.waitForTimeout(150);
-  ok(await page.locator('.pc-statement').count() === 1 && await page.locator('#pcPlan').count() === 0 && !/Something went wrong/.test(await mainText(page)), 'Smart Budget can\'t compute: the Paychecks page shows without the plan');
+  ok(await page.locator('.pc-statement').count() === 1 && await page.locator('#pcPlan').count() === 0 && !/This page didn/.test(await mainText(page)), 'Smart Budget can\'t compute: the Paychecks page shows without the plan');
   await go(page, 'debts');
-  ok(await page.locator('#spDebt').count() === 0 && await page.evaluate(() => { const w = document.querySelector('#debtWhatIf'); return !!w && w.open; }) && !/Something went wrong/.test(await mainText(page)), 'Smart Budget can\'t compute: the Debt page shows the what-if calculator open');
+  ok(await page.locator('#spDebt').count() === 0 && await page.evaluate(() => { const w = document.querySelector('#debtWhatIf'); return !!w && w.open; }) && !/This page didn/.test(await mainText(page)), 'Smart Budget can\'t compute: the Debt page shows the what-if calculator open');
   await page.evaluate(() => { window.WTSmart = window.__sb; window.WTPlanUI = window.__pu; WTApp.refresh(); }); await page.waitForTimeout(150);
   await go(page, 'smart');
   await page.evaluate(() => { window.WTSmart = window.__sb; WTApp.refresh(); }); await page.waitForTimeout(150);
@@ -682,7 +682,7 @@ const DATA = () => { const canon = v => Array.isArray(v) ? v.map(canon) : v && t
     ok(A.unreal.length > 0 && A.unreal.filter(id => id !== 'recommended' && id !== 'custom').every(id => unrealCards.includes(id)), 'low income: unrealistic strategies say Not realistic (' + unrealCards.join(', ') + ')');
     const g = await page.locator('.sb-sug-g').evaluateAll(els => els.map(e => e.dataset.urgency));
     ok(g[0] === 'now' && /short each month/.test(await page.locator('.sb-sug-g[data-urgency=now]').textContent()), 'low income: shortfall suggestion leads under Now');
-    ok(!/Something went wrong/.test(await mainText(page)), 'low income: page renders');
+    ok(!/This page didn/.test(await mainText(page)), 'low income: page renders');
     await shot(page, 'smart-short', true);
     await ctx.close();
   }
@@ -693,11 +693,11 @@ const DATA = () => { const canon = v => Array.isArray(v) ? v.map(canon) : v && t
     ok(cnt.bills === 0 && cnt.debts === 0 && cnt.incomes === 0 && cnt.income === 0, 'without the sample fixture the app starts blank (no bills, debts or income) ' + JSON.stringify(cnt));
     await go(page, 'smart'); await page.evaluate(() => WTApp.refresh()); await page.waitForTimeout(150);
     const t = await mainText(page);
-    ok(/Add your income/.test(t) && await page.locator('#main [data-act=addIncome]').count() === 1 && !/Something went wrong/.test(t), 'blank data: empty state with Add income');
+    ok(/Add your income/.test(t) && await page.locator('#main [data-act=addIncome]').count() === 1 && !/This page didn/.test(t), 'blank data: empty state with Add income');
     await page.click('.topbar [data-act=sbCats]'); await page.waitForTimeout(150);
     ok(await page.locator('.overlay').count() === 1, 'blank data: categories modal opens');
     await page.keyboard.press('Escape');
-    await go(page, 'dashboard'); ok(!/Something went wrong/.test(await mainText(page)), 'blank data: dashboard OK');
+    await go(page, 'dashboard'); ok(!/This page didn/.test(await mainText(page)), 'blank data: dashboard OK');
     
     await shot(page, 'smart-blank');
     await ctx.close();

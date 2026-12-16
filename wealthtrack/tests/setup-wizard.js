@@ -115,7 +115,7 @@ async function layoutOk(p, label) {
     const dash = await p.$eval('#main', el => el.textContent);
     ok(await p.evaluate(() => location.hash) === '#/dashboard', 'lands on the dashboard');
     ok(/Warehouse job|Side gig/.test(dash), 'dashboard shows the paycheck');
-    ok(/Rent|Electric|Visa|Daycare/.test(dash) && !dash.includes('Something went wrong'), 'dashboard shows the bills');
+    ok(/Rent|Electric|Visa|Daycare/.test(dash) && !dash.includes('This page didn'), 'dashboard shows the bills');
     ok(await p.evaluate(() => WT.settings().setupWizard) === 'done', 'remembered as done');
     // saved for real: reload and it's all there, with no wizard
     await p.reload(); await p.waitForFunction(() => window.__wtReady); await p.waitForTimeout(300);

@@ -23,7 +23,7 @@
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/terms/';
-  const APP_VERSION = '1.9.9'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.9.10'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -150,7 +150,7 @@
     const y = window.scrollY;
     const piFocus = piKeepFocus(); // Personal info: save pending typing first, keep the cursor where it was
     try { main.innerHTML = demoBar() + (PRO.routeLocked(ui.route) ? proPage(ui.route) : (VIEWS[ui.route] || VIEWS.dashboard)()); }
-    catch (e) { console.error(e); main.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(e.message)}</p></div>`; }
+    catch (e) { console.error(e); main.innerHTML = `<div class="card render-error"><h3>This page didn't load</h3><p>Nothing was changed, and your records are still on this phone. Try another page, or go back to Home. If it keeps happening, email wealthtrack.help@outlook.com and include this line:</p><p class="tiny muted"><code>${esc(ui.route)}: ${esc(e.message)}</code></p><p><a class="btn sm" href="#/dashboard">Go to Home</a></p></div>`; }
     decorate(main);
     if (!render.obs && typeof MutationObserver === 'function') { render.obs = new MutationObserver(() => { clearTimeout(render.obsT); render.obsT = setTimeout(() => decorate(main), 0); }); render.obs.observe(main, { childList: true, subtree: true }); }
     // quick access to Settings, top right of every page

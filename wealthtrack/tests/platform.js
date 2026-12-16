@@ -37,7 +37,7 @@ const stored = page => page.evaluate(() => new Promise(res => { const r = indexe
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'demo-dashboard.png') });
     // explore: Smart Budget works on the demo
     await go(page, 'smart');
-    ok(!/Something went wrong/.test(await page.locator('#main').textContent()) && await page.locator('.demo-bar').count() === 1, 'Smart Budget works in the demo');
+    ok(!/This page didn/.test(await page.locator('#main').textContent()) && await page.locator('.demo-bar').count() === 1, 'Smart Budget works in the demo');
     // a payment in the demo is not stored
     await go(page, 'bills'); await page.locator('#main [data-act=markPaid]').first().click(); await page.waitForTimeout(400);
     await page.evaluate(() => WTStore.flush()); await page.waitForTimeout(200);

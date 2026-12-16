@@ -105,7 +105,7 @@
     const fav = favorites().includes(t.id);
     return `<section class="hm-card hm-tip" data-tip-id="${esc(t.id)}" aria-label="Today's Wealth Tip">
       <div class="hm-tip-h"><div class="hm-eyebrow">Today's Wealth Tip <span class="hm-topic">${esc(t.topicName || '')}</span></div>
-      <button class="hm-fav${fav ? ' on' : ''}" data-act="hmTipFav" data-id="${esc(t.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from saved tips' : 'Save this tip'}" title="${fav ? 'Saved — tap to remove' : 'Save this tip'}">${fav ? '★' : '☆'}</button></div>
+      <button class="hm-fav${fav ? ' on' : ''}" data-act="hmTipFav" data-id="${esc(t.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from saved tips' : 'Save this tip'}" title="${fav ? 'Saved — tap to remove' : 'Save this tip'}">${ic('star')}</button></div>
       <p class="hm-tip-text">${esc(t.text)}</p>
       ${t.more ? `<details class="hm-more"><summary>Why it matters</summary><p>${esc(t.more)}</p></details>` : ''}
     </section>`;
@@ -229,7 +229,7 @@
     const favs = favorites();
     const items = favs.map(id => T.get(id)).filter(Boolean);
     return `<div class="hm-sec hm-saved-tips"><h2>Saved tips<span class="meta">${items.length || ''}</span></h2><div class="hm-list">${items.length ? items.map(t => `<div class="hm-saved" data-tip-id="${esc(t.id)}"><div style="flex:1;min-width:0"><div class="hm-eyebrow"><span class="hm-topic">${esc(t.topicName || '')}</span></div><p>${esc(t.text)}</p></div><button class="hm-fav on" data-act="hmTipFav" data-id="${esc(t.id)}" aria-pressed="true" aria-label="Remove from saved tips" title="Remove">★</button></div>`).join('')
-      : '<div class="hm-empty">Tap ☆ on Today\'s Wealth Tip to keep it here.</div>'}</div></div>`;
+      : '<div class="hm-empty">Tap the star on Today\'s Wealth Tip to keep it here.</div>'}</div></div>`;
   }
 
   function renderProgress() {

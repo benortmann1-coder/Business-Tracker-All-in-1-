@@ -73,7 +73,7 @@ const DATA = (fix) => { const canon = v => Array.isArray(v) ? v.map(canon) : v &
   const before = await page.evaluate(DATA);
   const settings0 = await page.evaluate(() => JSON.stringify(WT.settings().smartBudget || {}));
   ok(await page.locator('#main #spPaychecks').count() === 1 && await page.locator('#main #spDebt').count() === 0, 'the paycheck plan renders on #/paychecks' + (wired ? ' (via app.js)' : ' (injected: app.js does not call WTPlanUI yet)'));
-  ok(!/Something went wrong/.test(await page.locator('#main').textContent()), 'page renders without errors');
+  ok(!/This page didn/.test(await page.locator('#main').textContent()), 'page renders without errors');
   if (wired) ok(await page.locator('#spPaychecks').isVisible() && await page.locator('#pcPlan #spPaychecks').count() === 1 && await page.locator('.pc-statement').count() === 1 && await page.locator('#sbSec').count() === 0, 'the paycheck plan is a section of the Paychecks page, after the planner');
   const c0 = await matchesEngine(page, 'paycheck cards: carry-in, reserve, bills and remaining match WTPlan');
   ok(c0.eng.paychecks.every((e, i) => c0.ui[i] && c0.ui[i].bills.length === e.bills.length), 'every bill listed in its paycheck');

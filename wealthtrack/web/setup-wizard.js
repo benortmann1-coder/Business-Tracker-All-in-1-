@@ -303,7 +303,7 @@
       show(back, st.step > 0 && s !== 'done');
       show(skip, s !== 'done');
       skip.textContent = s === 'welcome' ? 'Not now' : 'Skip';
-      nx.textContent = s === 'welcome' ? 'Get started' : s === 'done' ? 'Go to my dashboard' : 'Next';
+      nx.textContent = s === 'welcome' ? 'Start setup' : s === 'done' ? 'Go to my dashboard' : 'Next';
       MOUNT[s] && MOUNT[s](body, w);
       const mb = form.querySelector('.modal-b'); if (mb && !keepScroll) mb.scrollTop = 0;
       const first = body.querySelector('[data-wz-focus]'); if (first && window.matchMedia('(min-width: 641px)').matches) setTimeout(() => first.focus(), 30);

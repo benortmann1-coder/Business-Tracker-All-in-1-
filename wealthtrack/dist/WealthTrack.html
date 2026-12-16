@@ -1840,6 +1840,17 @@ h2, .section-h h2, .modal-h h2, #main .hm-sec > h2 { font-weight: 600; letter-sp
 
 /* sign-in and terms pages: plain paper, no tinted wash */
 .auth { background-image: none; }
+/* saved-tip star: outline, filled once saved */
+#main .hm-fav svg { width: 20px; height: 20px; }
+#main .hm-fav.on svg { fill: currentColor; }
+/* welcome, terms and sign-in pages read like a page, left-aligned; the PIN dots and keypad stay centred */
+.auth-card { text-align: left; }
+.auth-brand { justify-content: flex-start; font-size: 20px; margin-bottom: 22px; }
+.auth-card h1 { text-align: left; }
+.auth-sub { margin: 0 0 20px; max-width: none; }
+.auth-foot { text-align: left; }
+.auth .pin-dots, .auth .keypad, .auth .pin-pad, .auth .bio-btn { margin-left: auto; margin-right: auto; }
+.render-error code { font-family: var(--mono); overflow-wrap: anywhere; }
 
 </style>
 </head>
@@ -7274,7 +7285,7 @@ h2, .section-h h2, .modal-h h2, #main .hm-sec > h2 { font-weight: 600; letter-sp
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/terms/';
-  const APP_VERSION = '1.9.9'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.9.10'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -7401,7 +7412,7 @@ h2, .section-h h2, .modal-h h2, #main .hm-sec > h2 { font-weight: 600; letter-sp
     const y = window.scrollY;
     const piFocus = piKeepFocus(); // Personal info: save pending typing first, keep the cursor where it was
     try { main.innerHTML = demoBar() + (PRO.routeLocked(ui.route) ? proPage(ui.route) : (VIEWS[ui.route] || VIEWS.dashboard)()); }
-    catch (e) { console.error(e); main.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="muted">${esc(e.message)}</p></div>`; }
+    catch (e) { console.error(e); main.innerHTML = `<div class="card render-error"><h3>This page didn't load</h3><p>Nothing was changed, and your records are still on this phone. Try another page, or go back to Home. If it keeps happening, email wealthtrack.help@outlook.com and include this line:</p><p class="tiny muted"><code>${esc(ui.route)}: ${esc(e.message)}</code></p><p><a class="btn sm" href="#/dashboard">Go to Home</a></p></div>`; }
     decorate(main);
     if (!render.obs && typeof MutationObserver === 'function') { render.obs = new MutationObserver(() => { clearTimeout(render.obsT); render.obsT = setTimeout(() => decorate(main), 0); }); render.obs.observe(main, { childList: true, subtree: true }); }
     // quick access to Settings, top right of every page
@@ -11950,7 +11961,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     const fav = favorites().includes(t.id);
     return `<section class="hm-card hm-tip" data-tip-id="${esc(t.id)}" aria-label="Today's Wealth Tip">
       <div class="hm-tip-h"><div class="hm-eyebrow">Today's Wealth Tip <span class="hm-topic">${esc(t.topicName || '')}</span></div>
-      <button class="hm-fav${fav ? ' on' : ''}" data-act="hmTipFav" data-id="${esc(t.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from saved tips' : 'Save this tip'}" title="${fav ? 'Saved — tap to remove' : 'Save this tip'}">${fav ? '★' : '☆'}</button></div>
+      <button class="hm-fav${fav ? ' on' : ''}" data-act="hmTipFav" data-id="${esc(t.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from saved tips' : 'Save this tip'}" title="${fav ? 'Saved — tap to remove' : 'Save this tip'}">${ic('star')}</button></div>
       <p class="hm-tip-text">${esc(t.text)}</p>
       ${t.more ? `<details class="hm-more"><summary>Why it matters</summary><p>${esc(t.more)}</p></details>` : ''}
     </section>`;
@@ -12074,7 +12085,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     const favs = favorites();
     const items = favs.map(id => T.get(id)).filter(Boolean);
     return `<div class="hm-sec hm-saved-tips"><h2>Saved tips<span class="meta">${items.length || ''}</span></h2><div class="hm-list">${items.length ? items.map(t => `<div class="hm-saved" data-tip-id="${esc(t.id)}"><div style="flex:1;min-width:0"><div class="hm-eyebrow"><span class="hm-topic">${esc(t.topicName || '')}</span></div><p>${esc(t.text)}</p></div><button class="hm-fav on" data-act="hmTipFav" data-id="${esc(t.id)}" aria-pressed="true" aria-label="Remove from saved tips" title="Remove">★</button></div>`).join('')
-      : '<div class="hm-empty">Tap ☆ on Today\'s Wealth Tip to keep it here.</div>'}</div></div>`;
+      : '<div class="hm-empty">Tap the star on Today\'s Wealth Tip to keep it here.</div>'}</div></div>`;
   }
 
   function renderProgress() {
@@ -12419,7 +12430,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       show(back, st.step > 0 && s !== 'done');
       show(skip, s !== 'done');
       skip.textContent = s === 'welcome' ? 'Not now' : 'Skip';
-      nx.textContent = s === 'welcome' ? 'Get started' : s === 'done' ? 'Go to my dashboard' : 'Next';
+      nx.textContent = s === 'welcome' ? 'Start setup' : s === 'done' ? 'Go to my dashboard' : 'Next';
       MOUNT[s] && MOUNT[s](body, w);
       const mb = form.querySelector('.modal-b'); if (mb && !keepScroll) mb.scrollTop = 0;
       const first = body.querySelector('[data-wz-focus]'); if (first && window.matchMedia('(min-width: 641px)').matches) setTimeout(() => first.focus(), 30);

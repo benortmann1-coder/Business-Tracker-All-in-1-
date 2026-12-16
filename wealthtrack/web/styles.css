@@ -1830,3 +1830,14 @@ h2, .section-h h2, .modal-h h2, #main .hm-sec > h2 { font-weight: 600; letter-sp
 
 /* sign-in and terms pages: plain paper, no tinted wash */
 .auth { background-image: none; }
+/* saved-tip star: outline, filled once saved */
+#main .hm-fav svg { width: 20px; height: 20px; }
+#main .hm-fav.on svg { fill: currentColor; }
+/* welcome, terms and sign-in pages read like a page, left-aligned; the PIN dots and keypad stay centred */
+.auth-card { text-align: left; }
+.auth-brand { justify-content: flex-start; font-size: 20px; margin-bottom: 22px; }
+.auth-card h1 { text-align: left; }
+.auth-sub { margin: 0 0 20px; max-width: none; }
+.auth-foot { text-align: left; }
+.auth .pin-dots, .auth .keypad, .auth .pin-pad, .auth .bio-btn { margin-left: auto; margin-right: auto; }
+.render-error code { font-family: var(--mono); overflow-wrap: anywhere; }

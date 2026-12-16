@@ -43,8 +43,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failure
     ok(blank.acc === 1 && blank.seeded === 'blank', 'blank start: just an empty Checking account');
     await bp.evaluate(() => { location.hash = '#/dashboard'; }); await bp.waitForTimeout(200);
     const dash = await bp.$eval('#main', el => el.textContent);
-    ok(!dash.includes('Something went wrong') && dash.trim().length > 0, 'blank dashboard renders its empty state');
-    for (const r of ['bills', 'paychecks', 'debts', 'calendar']) { await bp.evaluate(r => { location.hash = '#/' + r; }, r); await bp.waitForTimeout(120); ok(!(await bp.$eval('#main', el => el.textContent.includes('Something went wrong'))) && await bp.locator('#main .bill').count() === 0, 'blank ' + r + ' renders with no bills'); }
+    ok(!dash.includes('This page didn') && dash.trim().length > 0, 'blank dashboard renders its empty state');
+    for (const r of ['bills', 'paychecks', 'debts', 'calendar']) { await bp.evaluate(r => { location.hash = '#/' + r; }, r); await bp.waitForTimeout(120); ok(!(await bp.$eval('#main', el => el.textContent.includes('This page didn'))) && await bp.locator('#main .bill').count() === 0, 'blank ' + r + ' renders with no bills'); }
     ok(berr.length === 0, 'blank start: no console errors' + (berr.length ? ': ' + berr.join(' | ') : ''));
     await bctx.close();
   }
@@ -57,7 +57,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failure
   const routes = ['dashboard', 'bills', 'paychecks', 'calendar', 'expenses', 'debts', 'goals', 'reports', 'history', 'settings'];
   for (const r of routes) {
     await page.evaluate(r => { location.hash = '#/' + r; }, r); await page.waitForTimeout(150);
-    const bad = await page.$eval('#main', el => el.textContent.includes('Something went wrong'));
+    const bad = await page.$eval('#main', el => el.textContent.includes('This page didn'));
     ok(!bad, 'route ' + r + ' renders');
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'desk-' + r + '.png'), fullPage: true });
   }
