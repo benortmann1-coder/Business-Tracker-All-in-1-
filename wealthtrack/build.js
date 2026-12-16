@@ -1,5 +1,7 @@
 // Builds dist/WealthTrack.html: the whole app in one file (open it in any browser, works offline).
 const fs = require('fs'), path = require('path');
+// refresh the in-app copy of the Privacy Policy and Terms from the website pages
+fs.writeFileSync(require('./legal-sync.js').OUT, require('./legal-sync.js').generate());
 const W = p => fs.readFileSync(path.join(__dirname, 'web', p), 'utf8');
 let html = W('index.html');
 // fonts are inlined as data: URLs so the one-file build still shows them offline

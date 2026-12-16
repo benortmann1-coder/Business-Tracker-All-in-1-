@@ -23,7 +23,7 @@
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/wealthtrack/terms/';
-  const APP_VERSION = '1.9.8'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.9.9'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -2809,8 +2809,8 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
         srow('Version', '', `<span class="small">${Bridge && Bridge.appVersion ? 'App ' + esc(Bridge.appVersion()) : 'Version ' + APP_VERSION + ' for web'}</span>`) +
         srow('Bills scheduled through', '', `<span class="small">${W.monthLabel(s.generatedThrough || curMonth())}</span>`) +
         srow('Your privacy', 'Your data is stored only on this device' + (GD.supported() ? ', plus your own Google Drive if you sign in with Google' : '') + '. WealthTrack has no servers and never sees your records.', '') +
-        srow('Privacy policy', 'What stays on your device, what leaves it, and how to delete it.', `<a class="btn sm ghost" href="${PRIVACY_URL}" target="_blank" rel="noopener">${ic('info')}Read the policy</a>`) +
-        srow('Terms of service', 'The rules for using WealthTrack and WealthTrack Pro.', `<a class="btn sm ghost" href="${TERMS_URL}" target="_blank" rel="noopener">${ic('info')}Read the terms</a>`)),
+        srow('Privacy policy', 'What stays on your device, what leaves it, and how to delete it.', `<a class="btn sm ghost" href="${PRIVACY_URL}" target="_blank" rel="noopener" data-legal="privacy">${ic('info')}Read the policy</a>`) +
+        srow('Terms of service', 'The rules for using WealthTrack and WealthTrack Pro.', `<a class="btn sm ghost" href="${TERMS_URL}" target="_blank" rel="noopener" data-legal="terms">${ic('info')}Read the terms</a>`)),
     };
     return head + `<div class="fade-in">${pages[sec]()}</div>`;
   }
@@ -3818,6 +3818,34 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     page.on('back', () => location.reload());
   }
 
+  // Privacy Policy and Terms of Service, read inside the app (web/legal.js holds a copy of the website
+  // pages, so this works offline and before sign-in). Any link with data-legal="privacy|terms" opens it;
+  // without the copy (very old build), the link's own web address opens instead.
+  function showLegal(which) {
+    const doc = window.WTLegal && window.WTLegal[which]; if (!doc) return false;
+    const old = document.querySelector('.legal-view'); if (old) old.remove();
+    const el = document.createElement('div');
+    el.className = 'legal-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', doc.title);
+    el.innerHTML = `<div class="legal-bar"><button type="button" class="btn sm ghost" data-legal-close aria-label="Close">${ic('x')}Close</button><b>${esc(doc.title)}</b></div>
+      <div class="legal-body"><h1>${esc(doc.title)}</h1>${doc.html}<p class="legal-web"><a href="${doc.url}" target="_blank" rel="noopener">Open this page on the web</a></p></div>`;
+    const prev = document.activeElement;
+    // Android's back button closes the page first (it may open before the app sets its own back handler)
+    const prevBack = window.onAndroidBack;
+    const close = () => { el.remove(); document.removeEventListener('keydown', onKey, true); if (window.onAndroidBack === back) window.onAndroidBack = prevBack; if (prev && prev.focus) prev.focus(); };
+    const back = () => { close(); return true; };
+    window.onAndroidBack = back;
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    el.addEventListener('click', e => { if (e.target.closest('[data-legal-close]')) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(el); el.querySelector('[data-legal-close]').focus();
+    el._close = close;
+    return true;
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[data-legal]'); if (!a) return;
+    if (showLegal(a.dataset.legal)) e.preventDefault();
+  }, true);
+
   // First run (and after Sign out): Google sign-in on Android, then create a PIN, then fingerprint.
   // Before first use (and again whenever the terms or policy change), the user must accept both.
   const TERMS_VERSION = '2026-12-15'; // bump when the Terms of Service or Privacy Policy change in a way users must re-accept
@@ -3826,7 +3854,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     const updated = (() => { try { return !!localStorage.getItem('wt.termsAccepted'); } catch (e) { return false; } })();
     const page = authPage({ overlay: true });
     page.set(`<h1>${updated ? 'We\'ve updated our terms' : 'Welcome to WealthTrack'}</h1>
-      <p class="auth-sub">Before you start, please read and accept the <a href="${TERMS_URL}" target="_blank" rel="noopener">Terms of Service</a> and <a href="${PRIVACY_URL}" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+      <p class="auth-sub">Before you start, please read and accept the <a href="${TERMS_URL}" target="_blank" rel="noopener" data-legal="terms">Terms of Service</a> and <a href="${PRIVACY_URL}" target="_blank" rel="noopener" data-legal="privacy">Privacy Policy</a>.</p>
       <ul class="auth-points"><li>${ic('check')}<span>Your money records stay on your device.</span></li><li>${ic('check')}<span>Plans and tips are general guidance, not professional financial advice.</span></li><li>${ic('check')}<span>Keep your own backups: we can't recover lost data.</span></li></ul>
       <label class="auth-accept"><input type="checkbox" data-terms-ok> <span>I'm 18 or older and I agree to the Terms of Service and Privacy Policy.</span></label>
       <button type="button" class="btn primary auth-cta" data-auth="accept" disabled>Agree and continue</button>`);

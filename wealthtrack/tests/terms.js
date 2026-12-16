@@ -17,6 +17,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fa
   await page.waitForSelector('.auth [data-auth=accept]');
   ok(await page.isVisible('text=Welcome to WealthTrack'), 'terms screen shows on first start');
   ok(await page.$$eval('.auth a', a => a.some(x => /\/terms\/$/.test(x.href)) && a.some(x => /\/privacy\/$/.test(x.href))), 'links to the Terms of Service and Privacy Policy');
+  // the links open the full documents inside the app (no browser, works offline)
+  await page.click('.auth a[data-legal=terms]');
+  ok(await page.isVisible('.legal-view >> text=WealthTrack Terms of Service') && page.url().startsWith(FILE), 'Terms of Service opens inside the app');
+  await page.click('.legal-view a[data-legal=privacy]');
+  ok(await page.isVisible('.legal-view h1 >> text=Privacy Policy') && await page.$$eval('.legal-view', v => v.length) === 1, 'its Privacy Policy link switches to the policy in the app');
+  ok(await page.evaluate(() => document.querySelector('.legal-body').scrollWidth <= document.querySelector('.legal-body').clientWidth + 1), 'policy fits a 360px screen');
+  ok(await page.evaluate(() => window.onAndroidBack && window.onAndroidBack()) === true && !(await page.$('.legal-view')), 'Android back closes it');
+  await page.click('.auth a[data-legal=privacy]'); await page.keyboard.press('Escape');
+  ok(!(await page.$('.legal-view')) && await page.isVisible('[data-auth=accept]'), 'Escape closes it and the accept screen is still there');
+  await page.click('.auth a[data-legal=privacy]'); await page.click('[data-legal-close]');
+  ok(!(await page.$('.legal-view')), 'Close button closes it');
   ok(await page.isDisabled('[data-auth=accept]'), 'Agree is disabled until the box is ticked');
   ok(await page.isHidden('.auth .pin-dots'), 'PIN setup waits for acceptance');
   const box = await page.$('.auth-accept'); const bb = await box.boundingBox();
