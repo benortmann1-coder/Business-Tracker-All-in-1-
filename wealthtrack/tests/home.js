@@ -176,7 +176,7 @@ const shot = (page, name, full) => SHOTS ? page.screenshot({ path: path.join(SHO
     ok(lum < 60 && ink > 180, 'dark mode: dark cards, light text (' + lum.toFixed(0) + ' / ' + ink.toFixed(0) + ')');
     await shot(page, 'home-dashboard-dark.png');
     await go(page, 'progress'); await shot(page, 'home-progress-dark.png', true);
-    ok(!/Something went wrong/.test(await page.locator('#main').textContent()), 'dark Progress renders');
+    ok(!/This page didn/.test(await page.locator('#main').textContent()), 'dark Progress renders');
     await ctx.close();
   }
 

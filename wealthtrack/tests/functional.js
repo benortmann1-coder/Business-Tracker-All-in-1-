@@ -223,7 +223,7 @@ function serve() {
   ok(await W(() => Object.values(WT.D.extraIncome).every(x => x.voided)), 'remove bonus (voided)');
   // all jobs ended → no crash
   await W(() => { Object.values(WT.D.incomes).forEach(i => { i.endDate = '2020-01-01'; }); WTApp.ui.pcKey = null; WTApp.refresh(); });
-  ok(!(await page.locator('#main').textContent()).includes('Something went wrong'), 'planner with all jobs ended does not crash');
+  ok(!(await page.locator('#main').textContent()).includes('This page didn'), 'planner with all jobs ended does not crash');
   await W(() => { Object.values(WT.D.incomes).forEach(i => { i.endDate = null; WT.save('incomes', i); }); WTApp.refresh(); });
 
   // ---------------- Expenses
@@ -319,7 +319,7 @@ function serve() {
   await page.click('[data-act=payoffPreset][data-v="25000"]'); await page.waitForTimeout(100);
   ok((await page.locator('#main').textContent()).includes('Avalanche order') && await page.locator('#pxtra').isVisible() && await page.evaluate(() => WTApp.ui.payoffExtra) === 25000, 'payoff calculator');
   await page.locator('#main input[data-act-change=payoffExtra]').fill('abc'); await page.locator('#main input[data-act-change=payoffExtra]').press('Enter'); await page.locator('#main h1').click(); await page.waitForTimeout(100);
-  ok(!(await page.locator('#main').textContent()).includes('Something went wrong'), 'invalid extra amount handled');
+  ok(!(await page.locator('#main').textContent()).includes('This page didn'), 'invalid extra amount handled');
 
   // ---------------- Budgets page removed (Smart Budget replaces it): old links go to Smart Budget
   await go('budgets'); await page.waitForTimeout(100);
@@ -510,7 +510,7 @@ function serve() {
   await go('settings/data'); await page.click('[data-act=startOver]'); await fill('c', 'ERASE');
   await download(() => submit()); await page.waitForTimeout(800);
   ok(await W(() => Object.keys(WT.D.templates).length === 0 && Object.keys(WT.D.accounts).length === 1), 'erase → blank app (backup downloaded first)');
-  for (const r of ['dashboard', 'bills', 'paychecks', 'calendar', 'expenses', 'debts', 'goals', 'reports', 'history', 'settings']) { await go(r); ok(!(await page.locator('#main').textContent()).includes('Something went wrong'), 'blank app route ' + r); }
+  for (const r of ['dashboard', 'bills', 'paychecks', 'calendar', 'expenses', 'debts', 'goals', 'reports', 'history', 'settings']) { await go(r); ok(!(await page.locator('#main').textContent()).includes('This page didn'), 'blank app route ' + r); }
 
   ok(dialogs === 0, 'no native alert/confirm/prompt dialogs (' + dialogs + ')');
   ok(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''));

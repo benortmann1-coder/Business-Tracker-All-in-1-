@@ -110,7 +110,7 @@ const ROUTES = ['dashboard', 'bills', 'paychecks', 'calendar', 'expenses', 'debt
   await page.click('.modal button[type=submit]'); await page.waitForTimeout(400);
   const after = await page.evaluate(() => ({
     polluted: ({}).polluted, xss: window.__xss || null, bill: !!WT.D.templates.bill_ok, badInst: Object.keys(WT.D.instances).some(k => k.includes('"')),
-    color: WT.catColor('cat_housing'), receipts: Object.keys(WT.D.receipts).length, issues: WT.integrity().length, main: document.querySelector('#main').textContent.includes('Something went wrong'),
+    color: WT.catColor('cat_housing'), receipts: Object.keys(WT.D.receipts).length, issues: WT.integrity().length, main: document.querySelector('#main').textContent.includes('This page didn'),
   }));
   ok(after.polluted === undefined, 'no prototype pollution after restore');
   ok(!after.xss, 'no script ran during restore');
@@ -119,7 +119,7 @@ const ROUTES = ['dashboard', 'bills', 'paychecks', 'calendar', 'expenses', 'debt
   ok(after.receipts === 0, 'non-image receipt dropped');
   ok(after.issues === 0 && !after.main, 'app healthy after restore');
   for (const r of ROUTES) { await page.evaluate(r => { location.hash = '#/' + r; }, r); await page.waitForTimeout(80); }
-  ok(!(await page.evaluate(() => document.querySelector('#main').textContent.includes('Something went wrong'))), 'all routes render after restore');
+  ok(!(await page.evaluate(() => document.querySelector('#main').textContent.includes('This page didn'))), 'all routes render after restore');
   // reload: persisted cleaned data boots fine
   await page.reload(); await page.waitForFunction(() => window.__wtReady, null, { timeout: 10000 });
   ok(await page.evaluate(() => !!WT.D.templates.bill_ok), 'restored data survives restart');
