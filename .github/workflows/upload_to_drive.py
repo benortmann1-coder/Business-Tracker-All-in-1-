@@ -15,7 +15,7 @@ Two ways to sign in (pick one):
 What to upload:
 - APK_PATH                 : path to the .apk (required)
 - GDRIVE_FOLDER_ID         : target folder id (optional with OAuth: defaults to My Drive)
-- FIXED_NAME               : if set (e.g. "WealthTrack.apk"), the same Drive file is
+- FIXED_NAME               : if set (e.g. "Moneyfort.apk"), the same Drive file is
                              replaced on every run, so its link never changes
 - otherwise the file is named "<FILE_PREFIX>-<BUILD_LABEL>.apk" (a new file per build)
 - EXTRA_UPLOADS            : optional extra files, one per line: "<path>|<drive name>|<mime>"
