@@ -1,6 +1,6 @@
 # Turn on "Sign in with Google" for Drive backup
 
-The app has a **Settings → Your data → Google Drive backup → Sign in with Google** button. Once you sign in, it backs your data up to `WealthTrack-backup.json` in your Google Drive:
+The app has a **Settings → Your data → Google Drive backup → Sign in with Google** button. Once you sign in, it backs your data up to `Moneyfort-backup.json` in your Google Drive:
 
 - a minute after any change
 - whenever you leave the app
@@ -11,7 +11,7 @@ Backups are fully automatic: there are no buttons to press. On a new or reset ph
 Google only lets an app use its sign-in after the account owner registers it. That's a one-time, roughly 2-minute step, in the **same Google Cloud project** you made for the Drive uploads ("WealthTrack uploader").
 
 
-> **Renamed from WealthTrack (December 2026).** Only the app's name changed. The package name is still `com.wealthtrack.app`, so the Android client you already made keeps working and nothing needs redoing here. The backup file keeps its original name, `WealthTrack-backup.json`, so older backups still restore.
+> **Renamed from WealthTrack (December 2026).** Only the app's name changed. The package name is still `com.wealthtrack.app`, so the Android client you already made keeps working and nothing needs redoing here. A backup saved under the old name, `WealthTrack-backup.json`, still restores, and the app renames it to `Moneyfort-backup.json` on its next backup.
 
 ## The one-time step
 

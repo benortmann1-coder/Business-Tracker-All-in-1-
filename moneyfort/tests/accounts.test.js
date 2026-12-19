@@ -11,7 +11,7 @@ test('a fresh device has just the first account, with the original names', () =>
   assert.deepEqual(A.list().map(a => a.id), ['main']);
   assert.equal(A.active(), 'main');
   assert.equal(A.dbName(), 'wealthtrack');
-  assert.equal(A.driveFile(), 'WealthTrack-backup.json');
+  assert.equal(A.driveFile(), 'Moneyfort-backup.json');
   assert.equal(A.key('wt.demoDone'), 'wt.demoDone');
 });
 
@@ -24,7 +24,7 @@ test('a new account gets its own database, Drive file and per-account keys', () 
   A.switchTo(id);
   assert.equal(A.active(), id);
   assert.equal(A.dbName(), 'wealthtrack-' + id);
-  assert.equal(A.driveFile(), 'WealthTrack-backup-' + id + '.json');
+  assert.equal(A.driveFile(), 'Moneyfort-backup-' + id + '.json');
   assert.equal(A.key('wt.demoDone'), 'wt.a.' + id + '.demoDone');
   assert.equal(A.key('wt.theme'), 'wt.theme', 'device-wide keys stay shared');
 });

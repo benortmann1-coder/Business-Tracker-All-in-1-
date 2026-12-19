@@ -1,8 +1,10 @@
 /* Moneyfort accounts: several separate sets of data on one device.
  *
  * Each account has its own IndexedDB database, PIN, settings, backups and Google Drive backup file.
- * The first account ("main") keeps the original names (database "wealthtrack", Drive file
- * "WealthTrack-backup.json"), so installs from before accounts existed carry on unchanged.
+ * The first account ("main") keeps the original database name ("wealthtrack"), so installs from
+ * before accounts existed carry on unchanged. Drive backups are named Moneyfort-backup*.json; the
+ * Android side still finds a backup saved under the app's old name (WealthTrack-backup*.json) and
+ * renames it on the next backup.
  *
  * The list of accounts (id + name only, no money data) and which one is open live in localStorage.
  * Signing out just marks the device as signed out; the next start shows the account picker.
@@ -41,7 +43,7 @@
   function active() { const id = ls.get(ACTIVE); return id && get(id) ? id : MAIN; }
   const isMain = (id = active()) => id === MAIN;
   const dbName = (id = active()) => isMain(id) ? 'wealthtrack' : 'wealthtrack-' + id;
-  const driveFile = (id = active()) => isMain(id) ? 'WealthTrack-backup.json' : 'WealthTrack-backup-' + id + '.json';
+  const driveFile = (id = active()) => isMain(id) ? 'Moneyfort-backup.json' : 'Moneyfort-backup-' + id + '.json';
   /** localStorage key for this account: the main account keeps the original key. */
   function key(k, id = active()) {
     if (isMain(id) || !PER_ACCOUNT.includes(k)) return k;
