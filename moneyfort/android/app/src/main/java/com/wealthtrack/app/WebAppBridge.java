@@ -320,6 +320,23 @@ public class WebAppBridge {
         activity.pro.restore(true);
     }
 
+    // ---- In-app update (Drive/sideload APK only; see AppUpdater) ----
+
+    @JavascriptInterface
+    public boolean updaterSupported() { return activity.isTrustedPage() && activity.updater != null; }
+
+    @JavascriptInterface
+    public void updateCheck() {
+        if (!activity.isTrustedPage() || activity.updater == null) return;
+        activity.updater.check();
+    }
+
+    @JavascriptInterface
+    public void updateInstall() {
+        if (!activity.isTrustedPage() || activity.updater == null) return;
+        activity.updater.install();
+    }
+
     @JavascriptInterface
     public String appVersion() {
         try {

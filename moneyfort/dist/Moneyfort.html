@@ -7287,7 +7287,7 @@ h2, .section-h h2, .modal-h h2, #main .hm-sec > h2 { font-weight: 600; letter-sp
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/moneyfort/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/moneyfort/terms/';
-  const APP_VERSION = '1.9.12'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.9.13'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -10010,7 +10010,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       accounts: W.accounts().length + ' account' + (W.accounts().length === 1 ? '' : 's'),
       categories: W.categories().length + ' categories',
       data: GD.on() ? 'Backing up to Google Drive' : s.lastBackup ? 'Last backup ' + W.dateLabel(s.lastBackup, true) : 'No backup yet',
-      about: 'Version ' + APP_VERSION,
+      about: 'Version ' + APP_VERSION + (UPD.st.status === 'available' ? ' · update ready' : ''),
       pro: { owned: 'Pro · thank you!', pending: 'Purchase pending', none: 'Free version · see what Pro adds', unlocked: 'All features unlocked' }[PRO.status()],
     };
     const sec = ui.setSec;
@@ -10071,6 +10071,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       pro: () => proSettings(group, srow),
       about: () => group('about', 'About', 'Moneyfort keeps your money records on this device. There are no ads and no bank logins.',
         srow('Version', '', `<span class="small">${Bridge && Bridge.appVersion ? 'App ' + esc(Bridge.appVersion()) : 'Version ' + APP_VERSION + ' for web'}</span>`) +
+        updRow(srow) +
         srow('Bills scheduled through', '', `<span class="small">${W.monthLabel(s.generatedThrough || curMonth())}</span>`) +
         srow('Your privacy', 'Your data is stored only on this device' + (GD.supported() ? ', plus your own Google Drive if you sign in with Google' : '') + '. Moneyfort has no servers and never sees your records.', '') +
         srow('Privacy policy', 'What stays on your device, what leaves it, and how to delete it.', `<a class="btn sm ghost" href="${PRIVACY_URL}" target="_blank" rel="noopener" data-legal="privacy">${ic('info')}Read the policy</a>`) +
@@ -10384,6 +10385,50 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     lastText() { const s = GD.state(); if (!s.last) return 'No backup yet'; const d = new Date(s.last); return 'Last backup ' + W.shortDate(W.mkDate(d.getFullYear(), d.getMonth() + 1, d.getDate())) + ' at ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); },
   };
   window.addEventListener('googledrive', e => GD.onEvent(e.detail));
+
+  // ------------------------------------------------------------ App updates (Android Drive APK only: android/.../AppUpdater.java)
+  // Finds the Moneyfort.apk that CI uploads to the user's own Google Drive, through the same Google sign-in
+  // as backups, and hands it to Android's installer. The Google Play build has no updater: Play updates it.
+  const UPD = {
+    st: { status: 'idle' }, // idle | checking | none | available | downloading | permission | error
+    supported: () => !!(Bridge && Bridge.updaterSupported && Bridge.updaterSupported()),
+    playManaged: () => !!(Bridge && Bridge.proEnforced && Bridge.proEnforced() && !UPD.supported()),
+    set(p) { UPD.st = Object.assign({}, UPD.st, p); if (ui.route === 'settings' && ui.setSec === 'about') refresh(); },
+    check() { if (!UPD.supported() || UPD.st.status === 'checking' || UPD.st.status === 'downloading') return; UPD.set({ status: 'checking', error: '' }); try { Bridge.updateCheck(); } catch (e) { UPD.set({ status: 'error', error: e.message || String(e) }); } },
+    install() { if (!UPD.supported() || UPD.st.status === 'downloading') return; UPD.set({ status: 'downloading', pct: 0, error: '' }); try { Bridge.updateInstall(); } catch (e) { UPD.set({ status: 'error', error: e.message || String(e) }); } },
+    onEvent(d) {
+      if (!d || typeof d !== 'object') return;
+      if (d.op === 'check') {
+        if (d.ok) UPD.set(d.available ? { status: 'available', version: String(d.version || '').slice(0, 20), known: !!d.known, sizeMb: Number(d.sizeMb) || 0 } : { status: 'none', checkedAt: Date.now() });
+        else if (d.error === 'cancelled') UPD.set({ status: 'idle' });
+        else UPD.set({ status: 'error', notFound: !!d.notFound, error: String(d.error || 'Couldn\'t check for updates').slice(0, 300) });
+      } else if (d.op === 'progress') {
+        if (UPD.st.status === 'downloading') UPD.set({ pct: Math.max(0, Math.min(100, Number(d.pct) || 0)) });
+      } else if (d.op === 'install') {
+        if (d.ok) { UPD.set({ status: 'available', pct: 0 }); toast('Tap Update on the next screen. Your data stays as it is.'); }
+        else if (d.needsPermission) { UPD.set({ status: 'permission' }); toast('Turn on "Allow from this source" for Moneyfort, then come back.'); }
+        else if (d.error === 'cancelled') UPD.set({ status: 'available', pct: 0 });
+        else { UPD.set({ status: 'error', error: String(d.error || 'The update didn\'t download').slice(0, 300) }); toast(String(d.error || 'The update didn\'t download').slice(0, 300), { error: true }); }
+      }
+    },
+  };
+  window.addEventListener('appupdate', e => UPD.onEvent(e.detail));
+  function updRow(srow) {
+    if (UPD.playManaged()) return srow('App updates', 'Google Play keeps Moneyfort up to date.', '');
+    if (!UPD.supported()) return '';
+    const st = UPD.st;
+    const checkBtn = (label, primary) => `<button class="btn sm${primary ? ' primary' : ''}" data-act="updCheck">${ic('repeat')}${label}</button>`;
+    const installBtn = label => `<button class="btn sm primary" data-act="updInstall">${ic('download')}${label}</button>`;
+    const newer = st.version ? 'Version ' + esc(st.version) : 'A newer version';
+    const size = st.sizeMb ? ' (' + st.sizeMb + ' MB)' : '';
+    if (st.status === 'checking') return srow('App updates', 'Looking in your Google Drive…', `<button class="btn sm" disabled>Checking…</button>`);
+    if (st.status === 'none') return srow('App updates', '<span class="pos">You have the newest version.</span>', checkBtn('Check again'));
+    if (st.status === 'available') return srow('App updates', `<b>${newer} is ready${size}.</b> ${st.known ? '' : 'It was uploaded after you installed this copy. '}Installing keeps all your data.`, installBtn('Download and install'));
+    if (st.status === 'downloading') return srow('App updates', 'Downloading the update' + (st.pct ? ' · ' + st.pct + '%' : '…'), `<button class="btn sm" disabled>Downloading…</button>`);
+    if (st.status === 'permission') return srow('App updates', 'Android needs your OK once: turn on <b>Allow from this source</b> for Moneyfort, then come back here.', installBtn('Try again'));
+    if (st.status === 'error') return srow('App updates', `<span class="warn">${esc(st.error)}</span>${st.notFound ? ' You can still open Moneyfort.apk from the Google Drive app.' : ''}`, checkBtn('Try again'));
+    return srow('App updates', 'Looks for a newer Moneyfort in your Google Drive and installs it. Your data stays.', checkBtn('Check for updates', true));
+  }
   window.addEventListener('online', () => GD.retrySoon());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') GD.retrySoon(); });
   function gdRow(srow) {
@@ -10566,6 +10611,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     proUpgrade: d => proDialog(d.f), proRestore: () => proRestore(), backup: () => backup(),
     gdSignIn: () => { if (!GD.supported()) return; toast('Opening Google sign-in…'); Bridge.googleSignIn(); },
     gdBackup: () => GD.backup(true),
+    updCheck: () => UPD.check(), updInstall: () => UPD.install(),
     gdRestore: () => { if (!GD.supported()) return; toast('Getting your backup from Google Drive…'); Bridge.googleRestore(); },
     gdOff: async () => { if (await confirmBox('Turn off Google Drive backup?', 'New changes stop being backed up. The backup already in your Drive stays there. To remove Moneyfort\'s access completely, go to myaccount.google.com/permissions.', 'Turn off', true)) { W.saveSettings({ gdrive: { on: false, email: '' } }); GD.setState({ needsSignIn: false, err: '', offline: false }); toast('Google Drive backup is off'); refresh(); } },
     theme: d => { if (!['system', 'light', 'blue', 'dark', 'seasonal', 'random'].includes(d.v)) return; W.saveSettings({ theme: d.v }); applyTheme(); refresh(); },
