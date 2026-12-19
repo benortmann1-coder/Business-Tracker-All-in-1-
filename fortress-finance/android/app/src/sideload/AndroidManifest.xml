@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged only into the sideloaded (Google Drive) APK, never the Google Play build: see app/build.gradle.
+     Lets Settings → About → Check for updates hand a newer Moneyfort.apk to Android's installer. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

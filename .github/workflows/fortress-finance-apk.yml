@@ -117,6 +117,14 @@ jobs:
       # Drive upload runs only when its secrets are set (see fortress-finance/DRIVE-SETUP.md).
       # Personal Gmail: GDRIVE_CLIENT_ID + GDRIVE_CLIENT_SECRET + GDRIVE_REFRESH_TOKEN (+ optional GDRIVE_FOLDER_ID).
       # Workspace shared drive: GDRIVE_SA_JSON + GDRIVE_FOLDER_ID.
+      - name: Read app version (for the in-app updater)
+        id: version
+        run: |
+          GRADLE=fortress-finance/android/app/build.gradle
+          echo "app_id=$(sed -nE "s/^ *applicationId '([^']+)'.*/\1/p" $GRADLE | head -n1)" >> "$GITHUB_OUTPUT"
+          echo "code=$(sed -nE "s/^ *versionCode ([0-9]+).*/\1/p" $GRADLE | head -n1)" >> "$GITHUB_OUTPUT"
+          echo "name=$(sed -nE "s/^ *versionName '([^']+)'.*/\1/p" $GRADLE | head -n1)" >> "$GITHUB_OUTPUT"
+
       - name: Set up Python (for Drive upload)
         if: env.DRIVE_OAUTH != '' || env.DRIVE_SA != ''
         env:
@@ -145,6 +153,13 @@ jobs:
           GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
           APK_PATH: ${{ steps.locate.outputs.apk_path }}
           FIXED_NAME: FortressFinance.apk
+          # Read by the app's Settings → About → Check for updates (android/.../AppUpdater.java).
+          # The app finds the APK by appId (the package name), not by FIXED_NAME, so the file can be renamed.
+          APK_APP_PROPERTIES: |
+            appId=${{ steps.version.outputs.app_id }}
+            versionCode=${{ steps.version.outputs.code }}
+            versionName=${{ steps.version.outputs.name }}
+            buildMode=${{ github.event.inputs.build-mode || 'release' }}
           EXTRA_UPLOADS: |
             fortress-finance/dist/FortressFinance.html|FortressFinance.html|text/html
         run: python3 .github/workflows/upload_to_drive.py

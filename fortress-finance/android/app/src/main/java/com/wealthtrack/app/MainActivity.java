@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_FILE_CHOOSER = 1001;
     GoogleDriveBackup drive;
+    AppUpdater updater; // Drive/sideload APK only; the Play build updates through Google Play
     BiometricLock biometric;
     AddressLookup address;
     /** Play Billing for Fortress Finance Pro; null unless this is the Google Play build (BuildConfig.PRO_ENFORCED). */
@@ -188,6 +189,7 @@ public class MainActivity extends Activity {
         biometric = new BiometricLock(this, webView);
         address = new AddressLookup(this, webView);
         if (BuildConfig.PRO_ENFORCED) pro = new ProBilling(this, webView);
+        if (BuildConfig.UPDATER) updater = new AppUpdater(this, webView, drive);
         webView.addJavascriptInterface(new WebAppBridge(this, webView), "AndroidBridge");
 
         if (savedInstanceState != null) {
@@ -429,6 +431,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (webView != null) webView.onResume();
         if (pro != null) pro.restore(false); // a pending purchase may have finished, or been refunded
+        if (updater != null) updater.onResume(); // the user may have just allowed installs from Moneyfort
     }
 
     @Override

@@ -53,7 +53,7 @@ final class GoogleDriveBackup {
     // can never overwrite the first one's backup. Only these exact shapes are accepted.
     private static final java.util.regex.Pattern FILE_RE = java.util.regex.Pattern.compile("^FortressFinance-backup(-[a-z0-9]{1,24})?\\.json$");
     private volatile String fileName = FILE_NAME;
-    private static final String API = "https://www.googleapis.com/drive/v3/";
+    static final String API = "https://www.googleapis.com/drive/v3/";
     private static final String UPLOAD = "https://www.googleapis.com/upload/drive/v3/";
 
     interface TokenCallback { void ok(String token); void fail(String error); }
@@ -166,7 +166,7 @@ final class GoogleDriveBackup {
 
     // ---------------------------------------------------------------- Google authorization
 
-    private void authorize(boolean interactive, TokenCallback cb) {
+    void authorize(boolean interactive, TokenCallback cb) {
         AuthorizationRequest req = AuthorizationRequest.builder()
                 .setRequestedScopes(Collections.singletonList(new Scope(SCOPE)))
                 .build();
@@ -228,7 +228,7 @@ final class GoogleDriveBackup {
         return files != null && files.length() > 0 ? files.getJSONObject(0).getString("id") : null;
     }
 
-    private static String request(String method, String url, String token, String contentType, byte[] body) throws Exception {
+    static String request(String method, String url, String token, String contentType, byte[] body) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setConnectTimeout(20000);
@@ -273,7 +273,7 @@ final class GoogleDriveBackup {
     // and tries again when the phone is back online.
     static final String OFFLINE = "No internet connection. Backup will try again when you're back online.";
 
-    private static String describe(Exception e) {
+    static String describe(Exception e) {
         if (isOffline(e)) return OFFLINE;
         if (e instanceof ApiException) {
             int code = ((ApiException) e).getStatusCode();
