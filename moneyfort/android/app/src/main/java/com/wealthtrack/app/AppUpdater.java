@@ -36,10 +36,10 @@ import java.util.concurrent.Executors;
  * has no updater, because Play updates the app itself and Play doesn't allow
  * REQUEST_INSTALL_PACKAGES for an app like this one).
  *
- * The newest build is the Moneyfort.apk that CI uploads to the user's own Google Drive
+ * The newest build is the APK that CI uploads to the user's own Google Drive
  * (.github/workflows/upload_to_drive.py). CI tags that file with appProperties
- * versionCode / versionName / buildMode, so the app can tell whether it is newer than
- * what's installed. The app reaches it with the same Google sign-in and drive.file
+ * appId (the package name) / versionCode / versionName / buildMode, so the app finds it
+ * whatever it is named and can tell whether it is newer than what's installed. The app reaches it with the same Google sign-in and drive.file
  * permission it uses for backups (same Google Cloud project as the uploader), so nothing
  * is ever made public.
  *
@@ -51,7 +51,10 @@ import java.util.concurrent.Executors;
  * {op: 'check'|'progress'|'install', ok, ...}.
  */
 final class AppUpdater {
-    private static final String APK_NAME = "Moneyfort.apk";
+    // CI tags the APK in Drive with appProperties appId = the package name, which never changes, so the
+    // updater doesn't care what the file is called (the app may be renamed again). Files uploaded before
+    // that tag existed are matched by their old names.
+    private static final String[] LEGACY_NAMES = {"Moneyfort.apk"};
     private static final long MAX_APK_BYTES = 200L * 1024 * 1024;
     private static final long CHECK_MIN_GAP_MS = 5_000;
 
@@ -85,7 +88,9 @@ final class AppUpdater {
                 io.execute(() -> {
                     try {
                         clearCache();
-                        String q = URLEncoder.encode("name = '" + APK_NAME + "' and trashed = false", "UTF-8");
+                        StringBuilder match = new StringBuilder("appProperties has { key='appId' and value='" + activity.getPackageName() + "' }");
+                        for (String n : LEGACY_NAMES) match.append(" or name = '").append(n).append("'");
+                        String q = URLEncoder.encode("(" + match + ") and trashed = false", "UTF-8");
                         JSONObject res = new JSONObject(GoogleDriveBackup.request("GET", GoogleDriveBackup.API
                                 + "files?spaces=drive&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,size,modifiedTime,appProperties)&q=" + q,
                                 token, null, null));
@@ -101,7 +106,7 @@ final class AppUpdater {
                         if (file == null) {
                             foundId = null;
                             emit(new JSONObject().put("op", "check").put("ok", false).put("notFound", true)
-                                    .put("error", "Couldn't find Moneyfort.apk in your Google Drive from inside the app."));
+                                    .put("error", "Couldn't find the app's install file in your Google Drive from inside the app."));
                             return;
                         }
                         PackageInfo me = installed();

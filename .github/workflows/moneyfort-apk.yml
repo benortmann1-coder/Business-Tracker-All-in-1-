@@ -121,6 +121,7 @@ jobs:
         id: version
         run: |
           GRADLE=moneyfort/android/app/build.gradle
+          echo "app_id=$(sed -nE "s/^ *applicationId '([^']+)'.*/\1/p" $GRADLE | head -n1)" >> "$GITHUB_OUTPUT"
           echo "code=$(sed -nE "s/^ *versionCode ([0-9]+).*/\1/p" $GRADLE | head -n1)" >> "$GITHUB_OUTPUT"
           echo "name=$(sed -nE "s/^ *versionName '([^']+)'.*/\1/p" $GRADLE | head -n1)" >> "$GITHUB_OUTPUT"
 
@@ -152,8 +153,10 @@ jobs:
           GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
           APK_PATH: ${{ steps.locate.outputs.apk_path }}
           FIXED_NAME: Moneyfort.apk
-          # Read by the app's Settings → About → Check for updates (android/.../AppUpdater.java)
+          # Read by the app's Settings → About → Check for updates (android/.../AppUpdater.java).
+          # The app finds the APK by appId (the package name), not by FIXED_NAME, so the file can be renamed.
           APK_APP_PROPERTIES: |
+            appId=${{ steps.version.outputs.app_id }}
             versionCode=${{ steps.version.outputs.code }}
             versionName=${{ steps.version.outputs.name }}
             buildMode=${{ github.event.inputs.build-mode || 'release' }}

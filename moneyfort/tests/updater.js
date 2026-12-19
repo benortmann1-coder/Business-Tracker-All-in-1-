@@ -23,7 +23,7 @@ const fakeBridge = kind => {
       const m = window.__upd.mode;
       if (m === 'newer') send({ op: 'check', ok: true, available: true, known: true, version: '1.9.14', current: '1.9.13', sizeMb: 6.4 });
       else if (m === 'same') send({ op: 'check', ok: true, available: false, known: true, version: '1.9.13', current: '1.9.13' });
-      else if (m === 'missing') send({ op: 'check', ok: false, notFound: true, error: 'Couldn\'t find Moneyfort.apk in your Google Drive from inside the app.' });
+      else if (m === 'missing') send({ op: 'check', ok: false, notFound: true, error: 'Couldn\'t find the app\'s install file in your Google Drive from inside the app.' });
     },
     updateInstall() {
       window.__upd.installs++;
@@ -83,8 +83,8 @@ const fakeBridge = kind => {
     ok(/Allow from this source/.test(await row(page).textContent()), 'explains the one-time "Allow from this source" step');
 
     // Moneyfort.apk not visible from the app
-    await page.evaluate(() => { window.__upd.mode = 'missing'; window.dispatchEvent(new CustomEvent('appupdate', { detail: { op: 'check', ok: false, notFound: true, error: 'Couldn\'t find Moneyfort.apk in your Google Drive from inside the app.' } })); }); await page.waitForTimeout(150);
-    ok(/open Moneyfort\.apk from the Google Drive app/.test(await row(page).textContent()), 'not found: points to opening the file from the Drive app');
+    await page.evaluate(() => { window.__upd.mode = 'missing'; window.dispatchEvent(new CustomEvent('appupdate', { detail: { op: 'check', ok: false, notFound: true, error: 'Couldn\'t find the app\'s install file in your Google Drive from inside the app.' } })); }); await page.waitForTimeout(150);
+    ok(/open the APK from the Google Drive app/.test(await row(page).textContent()), 'not found: points to opening the file from the Drive app');
     ok(errors.length === 0, 'no page errors (Drive APK)' + (errors.length ? ': ' + errors.join(' | ') : ''));
   }
   await browser.close();

@@ -3123,7 +3123,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
   window.addEventListener('googledrive', e => GD.onEvent(e.detail));
 
   // ------------------------------------------------------------ App updates (Android Drive APK only: android/.../AppUpdater.java)
-  // Finds the Moneyfort.apk that CI uploads to the user's own Google Drive, through the same Google sign-in
+  // Finds the APK that CI uploads to the user's own Google Drive, through the same Google sign-in
   // as backups, and hands it to Android's installer. The Google Play build has no updater: Play updates it.
   const UPD = {
     st: { status: 'idle' }, // idle | checking | none | available | downloading | permission | error
@@ -3162,7 +3162,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     if (st.status === 'available') return srow('App updates', `<b>${newer} is ready${size}.</b> ${st.known ? '' : 'It was uploaded after you installed this copy. '}Installing keeps all your data.`, installBtn('Download and install'));
     if (st.status === 'downloading') return srow('App updates', 'Downloading the update' + (st.pct ? ' · ' + st.pct + '%' : '…'), `<button class="btn sm" disabled>Downloading…</button>`);
     if (st.status === 'permission') return srow('App updates', 'Android needs your OK once: turn on <b>Allow from this source</b> for Moneyfort, then come back here.', installBtn('Try again'));
-    if (st.status === 'error') return srow('App updates', `<span class="warn">${esc(st.error)}</span>${st.notFound ? ' You can still open Moneyfort.apk from the Google Drive app.' : ''}`, checkBtn('Try again'));
+    if (st.status === 'error') return srow('App updates', `<span class="warn">${esc(st.error)}</span>${st.notFound ? ' You can still open the APK from the Google Drive app.' : ''}`, checkBtn('Try again'));
     return srow('App updates', 'Looks for a newer Moneyfort in your Google Drive and installs it. Your data stays.', checkBtn('Check for updates', true));
   }
   window.addEventListener('online', () => GD.retrySoon());
