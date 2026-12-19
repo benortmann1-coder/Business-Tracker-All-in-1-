@@ -1,4 +1,4 @@
-package com.moneyfort.app;
+package com.wealthtrack.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
     }
 
     /** Extra set by the home-screen widgets: which screen to open. Only known routes are accepted. */
-    static final String EXTRA_ROUTE = "com.moneyfort.app.ROUTE";
+    static final String EXTRA_ROUTE = "com.wealthtrack.app.ROUTE";
 
     private static String routeHash(Intent intent) {
         String r = intent == null ? null : intent.getStringExtra(EXTRA_ROUTE);

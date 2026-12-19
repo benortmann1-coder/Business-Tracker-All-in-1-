@@ -11,7 +11,7 @@ Backups are fully automatic: there are no buttons to press. On a new or reset ph
 Google only lets an app use its sign-in after the account owner registers it. That's a one-time, roughly 2-minute step, in the **same Google Cloud project** you made for the Drive uploads ("WealthTrack uploader").
 
 
-> **Renamed from WealthTrack (December 2026).** The app's package name changed from `com.wealthtrack.app` to `com.moneyfort.app`, so Google needs a new Android client for it: do the one-time step below again with the new package name, in the same **WealthTrack uploader** project. Using the same project matters, because that is what lets Moneyfort see and restore the backups the old app made. The backup file keeps its original name, `WealthTrack-backup.json`, for the same reason.
+> **Renamed from WealthTrack (December 2026).** Only the app's name changed. The package name is still `com.wealthtrack.app`, so the Android client you already made keeps working and nothing needs redoing here. The backup file keeps its original name, `WealthTrack-backup.json`, so older backups still restore.
 
 ## The one-time step
 
@@ -20,7 +20,7 @@ Google only lets an app use its sign-in after the account owner registers it. Th
 3. **Application type: Android**.
 4. Fill in:
    - **Name:** `Moneyfort Android`
-   - **Package name:** `com.moneyfort.app`
+   - **Package name:** `com.wealthtrack.app`
    - **SHA-1 certificate fingerprint:** the value from the newest "Build Moneyfort APK" run. Open the run on GitHub Actions, then the step **"Show signing fingerprint"**, and copy the `SHA-1` line.
 5. Click **Create**.
 

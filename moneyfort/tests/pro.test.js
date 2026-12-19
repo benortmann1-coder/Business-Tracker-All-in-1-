@@ -104,7 +104,7 @@ test('subscription: trial label from Play\'s offer, never invented', () => {
 });
 
 test('subscription: manage URL only from the Play build, only Play\'s subscriptions page', () => {
-  const url = 'https://play.google.com/store/account/subscriptions?sku=moneyfort_pro_sub&package=com.moneyfort.app';
+  const url = 'https://play.google.com/store/account/subscriptions?sku=moneyfort_pro_sub&package=com.wealthtrack.app';
   assert.equal(WTPro.create(bridge({ enforced: true, owned: true, extra: { proManageUrl: () => url } })).manageUrl(), url);
   assert.equal(WTPro.create(bridge({ enforced: false, owned: true, extra: { proManageUrl: () => url } })).manageUrl(), '');
   assert.equal(WTPro.create(bridge({ enforced: true, owned: true, extra: { proManageUrl: () => 'https://evil.example/?x' } })).manageUrl(), '');

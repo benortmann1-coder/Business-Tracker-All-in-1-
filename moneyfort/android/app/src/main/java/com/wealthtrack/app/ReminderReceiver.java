@@ -1,4 +1,4 @@
-package com.moneyfort.app;
+package com.wealthtrack.app;
 
 import android.annotation.SuppressLint;
 import android.app.PendingIntent;

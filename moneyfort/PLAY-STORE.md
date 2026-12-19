@@ -14,7 +14,7 @@ Everything you need to paste into Play Console is in [`store-listing/`](store-li
    - **Personal account** (simplest). You must run a closed test with **12 testers for 14 days straight** before you can publish.
    - **Organization account** skips the tester rule, but needs a registered business (e.g. an LLC) and a free **D-U-N-S number** from Dun & Bradstreet. If PCSS is a registered business, this is worth considering.
 2. **Your public address.** Moneyfort will sell a Pro upgrade, so Google Play shows the **full address** from your payments profile on the store page (consumer-protection rule for any account that sells something). If you don't want your home address public, get a PO box or use a business address **before** you create the payments profile. The payments profile's country can't be changed later.
-3. **App name and package name.** The package name `com.moneyfort.app` is permanent once uploaded, and it must be unique on Google Play. If Play Console says it's taken, it has to change in `android/app/build.gradle` (`applicationId`) before the first upload. Search Google Play for "Moneyfort" too: if another finance app already uses the name, pick a variation (e.g. "Moneyfort: Bills & Budget") to avoid a trademark complaint.
+3. **App name and package name.** The package name `com.wealthtrack.app` is permanent once uploaded, and it must be unique on Google Play. If Play Console says it's taken, it has to change in `android/app/build.gradle` (`applicationId`) before the first upload. Search Google Play for "Moneyfort" too: if another finance app already uses the name, pick a variation (e.g. "Moneyfort: Bills & Budget") to avoid a trademark complaint.
 
 ## 1. Create the developer account (day 1)
 
@@ -153,7 +153,7 @@ Pro is **one auto-renewing subscription with two base plans**: **US $3.99 a mont
 - [ ] Contact email in `privacy/index.html` (and in the Play listing)
 - [ ] Turn on GitHub Pages and confirm the privacy URL works
 - [ ] Address you're OK being public (PO box?) before creating the payments profile
-- [ ] Check `com.moneyfort.app` and the "Moneyfort" name are free on Google Play
+- [ ] Check `com.wealthtrack.app` and the "Moneyfort" name are free on Google Play
 - [ ] Second Android OAuth client with the **Play app signing** SHA-1
 - [ ] Publish the OAuth consent screen to **In production**
 - [ ] Pro price

@@ -11,7 +11,7 @@ Checked `android/app/src/main/AndroidManifest.xml`, `android/app/build.gradle`, 
 | `POST_NOTIFICATIONS` | Bill reminders (Android 13+ runtime prompt) | Normal runtime permission. No declaration. |
 | `RECEIVE_BOOT_COMPLETED` | `BootReceiver` reschedules reminders after a restart or app update | Normal. No declaration. |
 | `WRITE_EXTERNAL_STORAGE` (maxSdk 28) / `READ_EXTERNAL_STORAGE` (maxSdk 28, added by a library) | Saving exports to Downloads on Android 9 and older | Capped at Android 9, so it's not the restricted "All files access". No declaration. |
-| `com.moneyfort.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Added automatically by androidx.core | Internal, harmless. |
+| `com.wealthtrack.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | Added automatically by androidx.core | Internal, harmless. |
 | `com.android.vending.BILLING` | Added by Google Play Billing (Pro upgrade branch) | Normal. |
 
 ### Restricted permissions: none

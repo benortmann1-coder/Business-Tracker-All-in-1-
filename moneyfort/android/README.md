@@ -3,7 +3,7 @@
 A plain native Android app (Java, no Flutter/Capacitor) that wraps the offline
 Moneyfort web app in `../web/` in a full-screen WebView.
 
-- Package `com.moneyfort.app`, minSdk 24, target/compile SDK 34, AGP 8.7.3, Gradle 8.14.3 (wrapper included).
+- Package `com.wealthtrack.app`, minSdk 24, target/compile SDK 34, AGP 8.7.3, Gradle 8.14.3 (wrapper included).
 - `../web/**` is added as an assets source dir (`app/build.gradle`), so every build bundles the current web app.
 - The page is served by `WebViewAssetLoader` from
   `https://appassets.androidplatform.net/assets/index.html`, a secure context

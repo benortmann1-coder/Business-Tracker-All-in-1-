@@ -7,11 +7,11 @@ plugins {
 def webDir = file("${rootDir}/../web")
 
 android {
-    namespace 'com.moneyfort.app'
+    namespace 'com.wealthtrack.app'
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.moneyfort.app'
+        applicationId 'com.wealthtrack.app'
         minSdk 24
         targetSdk 36
         versionCode 56

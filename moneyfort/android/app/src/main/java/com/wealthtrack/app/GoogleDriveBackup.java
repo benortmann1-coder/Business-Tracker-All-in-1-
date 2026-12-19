@@ -1,4 +1,4 @@
-package com.moneyfort.app;
+package com.wealthtrack.app;
 
 import android.content.Intent;
 import android.content.IntentSender;
@@ -34,7 +34,7 @@ import java.util.concurrent.Executors;
  * Restored data is fetched with WebAppBridge.googleRestoreData() so large backups
  * never pass through evaluateJavascript.
  *
- * Requires an Android OAuth client (package com.moneyfort.app + the release signing
+ * Requires an Android OAuth client (package com.wealthtrack.app + the release signing
  * SHA-1) in the Google Cloud project — see moneyfort/GOOGLE-SIGNIN.md.
  */
 final class GoogleDriveBackup {

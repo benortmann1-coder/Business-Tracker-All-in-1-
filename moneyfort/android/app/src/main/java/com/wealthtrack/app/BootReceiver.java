@@ -1,4 +1,4 @@
-package com.moneyfort.app;
+package com.wealthtrack.app;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;

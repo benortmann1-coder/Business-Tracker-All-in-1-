@@ -201,7 +201,7 @@ test('every PIN check in the app goes through the stored lockout', () => {
 });
 
 test('native rate limits: address search and Drive backup', () => {
-  const dir = path.join(__dirname, '../android/app/src/main/java/com/moneyfort/app');
+  const dir = path.join(__dirname, '../android/app/src/main/java/com/wealthtrack/app');
   const addr = fs.readFileSync(path.join(dir, 'AddressLookup.java'), 'utf8');
   assert.match(addr, /MIN_GAP_MS = 1000/);
   assert.match(addr, /PER_MINUTE = 30/);

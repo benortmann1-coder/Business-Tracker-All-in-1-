@@ -21,7 +21,7 @@ const fakeBridge = ({ enforced, owned, trial, yTrial }) => {
       monthly: { price: '$3.99', priceMicros: 3990000, currency: 'USD', period: 'P1M', trialPeriod: trial || '', trialCycles: trial ? 1 : 0 },
       yearly: { price: '$29.99', priceMicros: 29990000, currency: 'USD', period: 'P1Y', trialPeriod: yTrial || '', trialCycles: yTrial ? 1 : 0 },
     }),
-    proManageUrl: () => window.__pro.owned ? 'https://play.google.com/store/account/subscriptions?sku=moneyfort_pro_sub&package=com.moneyfort.app' : '',
+    proManageUrl: () => window.__pro.owned ? 'https://play.google.com/store/account/subscriptions?sku=moneyfort_pro_sub&package=com.wealthtrack.app' : '',
     proAutoRenewing: () => window.__pro.owned && window.__pro.renewing,
     proPurchase(plan) { window.__pro.buys++; window.__pro.plans.push(plan); window.__pro.owned = true; send({ op: 'purchase', ok: true, owned: true, pending: false }); },
     proRestore() { window.__pro.restores++; send({ op: 'restore', ok: true, owned: window.__pro.owned, pending: false }); },
@@ -135,7 +135,7 @@ async function open(browser, bridge) {
     await go('#/settings/pro'); ok(/Pro is on/.test(await page.locator('#main').textContent()), 'after buying: Settings says Pro is on');
     {
       const a = page.locator('#main a[data-pro-manage]');
-      ok(await a.count() === 1 && await a.getAttribute('href') === 'https://play.google.com/store/account/subscriptions?sku=moneyfort_pro_sub&package=com.moneyfort.app' && await a.getAttribute('target') === '_blank', 'subscriber: Settings has Manage subscription (Google Play subscriptions page, opens outside the app)');
+      ok(await a.count() === 1 && await a.getAttribute('href') === 'https://play.google.com/store/account/subscriptions?sku=moneyfort_pro_sub&package=com.wealthtrack.app' && await a.getAttribute('target') === '_blank', 'subscriber: Settings has Manage subscription (Google Play subscriptions page, opens outside the app)');
       ok(/renews through Google Play/.test(await page.locator('#main').textContent()) && !/renews (monthly|yearly)/.test(await page.locator('#main').textContent()), 'subscriber: Settings says it renews through Google Play (the plan isn\'t reliably known on the phone)');
       // cancelled but not expired: still Pro, says it won't renew
       await page.evaluate(() => { window.__pro.renewing = false; WTApp.refresh(); }); await page.waitForTimeout(100);
