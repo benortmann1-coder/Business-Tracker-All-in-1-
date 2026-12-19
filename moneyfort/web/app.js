@@ -23,7 +23,7 @@
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/moneyfort/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/moneyfort/terms/';
-  const APP_VERSION = '1.9.11'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.9.12'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -3061,7 +3061,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
   });
 
   // ------------------------------------------------------------ Google Drive backup (Android: Sign in with Google)
-  // The Android app keeps one file, WealthTrack-backup.json (its original name, so older backups still restore), in the user's Google Drive (drive.file scope:
+  // The Android app keeps one file, Moneyfort-backup.json (a backup saved under the old WealthTrack-backup.json name still restores), in the user's Google Drive (drive.file scope:
   // it can only see files it created). Backups run a minute after changes, when the app goes to the
   // background, and at least daily. Per-device status lives in localStorage so it never triggers a save.
   const GD = {

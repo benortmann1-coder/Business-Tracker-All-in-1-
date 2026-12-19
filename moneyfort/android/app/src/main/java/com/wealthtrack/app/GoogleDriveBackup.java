@@ -26,8 +26,12 @@ import java.util.concurrent.Executors;
 
 /**
  * "Sign in with Google" for backups: asks the user for the Drive "drive.file" permission
- * (the app can only see files it creates) and keeps one file, WealthTrack-backup.json,
+ * (the app can only see files it creates) and keeps one file, Moneyfort-backup.json,
  * in their Google Drive. Drive keeps older versions of that file automatically.
+ *
+ * The app used to be called WealthTrack, and its backups were named WealthTrack-backup*.json.
+ * When only the old file exists, it is found, restored from, and renamed to the new name on the
+ * next backup, so the same Drive file (and its version history) carries on.
  *
  * Results go back to the page as a window event "googledrive" with
  * detail {op: 'signin'|'backup'|'restore', ok, email?, time?, error?}.
@@ -40,10 +44,12 @@ import java.util.concurrent.Executors;
 final class GoogleDriveBackup {
     static final int REQ_AUTH = 3001;
     private static final String SCOPE = "https://www.googleapis.com/auth/drive.file";
-    private static final String FILE_NAME = "WealthTrack-backup.json";
+    private static final String FILE_NAME = "Moneyfort-backup.json";
+    private static final String NEW_PREFIX = "Moneyfort-backup";
+    private static final String OLD_PREFIX = "WealthTrack-backup";
     // Each Moneyfort account on the phone backs up to its own file, so a second account
     // can never overwrite the first one's backup. Only these exact shapes are accepted.
-    private static final java.util.regex.Pattern FILE_RE = java.util.regex.Pattern.compile("^WealthTrack-backup(-[a-z0-9]{1,24})?\\.json$");
+    private static final java.util.regex.Pattern FILE_RE = java.util.regex.Pattern.compile("^Moneyfort-backup(-[a-z0-9]{1,24})?\\.json$");
     private volatile String fileName = FILE_NAME;
     private static final String API = "https://www.googleapis.com/drive/v3/";
     private static final String UPLOAD = "https://www.googleapis.com/upload/drive/v3/";
@@ -101,9 +107,18 @@ final class GoogleDriveBackup {
                         backupsToday++;
                         nextBackupAt = now + BACKUP_MIN_GAP_MS;
                         String id = findBackupId(token);
+                        boolean legacy = false;
+                        if (id == null) { id = findByName(token, legacyName()); legacy = id != null; }
                         byte[] body = json.getBytes(StandardCharsets.UTF_8);
                         if (id != null) {
                             request("PATCH", UPLOAD + "files/" + id + "?uploadType=media&fields=id", token, "application/json", body);
+                            if (legacy) {
+                                // Give the old WealthTrack-named file the new name. If this fails, the next backup tries again.
+                                try {
+                                    byte[] meta = new JSONObject().put("name", fileName).toString().getBytes(StandardCharsets.UTF_8);
+                                    request("PATCH", API + "files/" + id + "?fields=id", token, "application/json; charset=UTF-8", meta);
+                                } catch (Exception ignored) { }
+                            }
                         } else {
                             String boundary = "moneyfort" + System.nanoTime();
                             String meta = new JSONObject().put("name", fileName).put("mimeType", "application/json").toString();
@@ -127,6 +142,7 @@ final class GoogleDriveBackup {
                 io.execute(() -> {
                     try {
                         String id = findBackupId(token);
+                        if (id == null) id = findByName(token, legacyName());
                         if (id == null) { emitError("restore", "No Moneyfort backup was found in this Google Drive yet"); return; }
                         restoreData = request("GET", API + "files/" + id + "?alt=media", token, null, null);
                         emit(new JSONObject().put("op", "restore").put("ok", true));
@@ -188,7 +204,17 @@ final class GoogleDriveBackup {
     // ---------------------------------------------------------------- Drive REST helpers
 
     private String findBackupId(String token) throws Exception {
-        String q = URLEncoder.encode("name = '" + fileName + "' and trashed = false", "UTF-8");
+        return findByName(token, fileName);
+    }
+
+    /** The name this account's backup had before the app was renamed from WealthTrack. */
+    private String legacyName() {
+        String n = fileName;
+        return n.startsWith(NEW_PREFIX) ? OLD_PREFIX + n.substring(NEW_PREFIX.length()) : n;
+    }
+
+    private String findByName(String token, String name) throws Exception {
+        String q = URLEncoder.encode("name = '" + name + "' and trashed = false", "UTF-8");
         JSONObject res = new JSONObject(request("GET", API + "files?spaces=drive&orderBy=modifiedTime%20desc&fields=files(id)&q=" + q, token, null, null));
         JSONArray files = res.optJSONArray("files");
         return files != null && files.length() > 0 ? files.getJSONObject(0).getString("id") : null;
