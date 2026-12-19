@@ -3,8 +3,8 @@ name: Build Android APK
 on:
   push:
     branches: ['main', 'master', 'claude/**']
-    # Only build Bevelry when Bevelry changes. WealthTrack has its own workflow
-    # (wealthtrack-apk.yml), so WealthTrack-only pushes no longer start this one.
+    # Only build Bevelry when Bevelry changes. Fortress Finance has its own workflow
+    # (fortress-finance-apk.yml), so Fortress Finance-only pushes no longer start this one.
     paths:
       - 'app/**'
       - '.github/workflows/build-apk.yml'
