@@ -71,10 +71,10 @@ firestore-debug.log
 # ---- Misc ----
 tmp/
 temp/
-!moneyfort/dist/
-!moneyfort/dist/Moneyfort.html
-!moneyfort/dist/Moneyfort.apk
+!fortress-finance/dist/
+!fortress-finance/dist/FortressFinance.html
+!fortress-finance/dist/FortressFinance.apk
 .claude/
 
 # APKs come from CI (Google Drive / Actions artifacts), never from the repo
-moneyfort/dist/*.apk
+fortress-finance/dist/*.apk

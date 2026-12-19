@@ -1,6 +1,6 @@
 # Auto-upload APK to Google Drive
 
-> **Moneyfort on a personal Gmail account:** use [`moneyfort/DRIVE-SETUP.md`](moneyfort/DRIVE-SETUP.md) instead. Service accounts can't store files in a personal My Drive (Google rejects the upload with a storage-quota error), so that guide uses your own account's permanent sign-in key.
+> **Fortress Finance on a personal Gmail account:** use [`fortress-finance/DRIVE-SETUP.md`](fortress-finance/DRIVE-SETUP.md) instead. Service accounts can't store files in a personal My Drive (Google rejects the upload with a storage-quota error), so that guide uses your own account's permanent sign-in key.
 
 
 One-time setup so every push to `claude/**`, `main`, or `master` (and every
