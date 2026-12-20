@@ -21,7 +21,7 @@ What to upload:
 - EXTRA_UPLOADS            : optional extra files, one per line: "<path>|<drive name>|<mime>"
                              (always replaced in place by name)
 - APK_APP_PROPERTIES       : optional "key=value" pairs, one per line or comma-separated, saved
-                             as Drive appProperties on the APK (Moneyfort's in-app updater reads
+                             as Drive appProperties on the APK (Fortress Finance's in-app updater reads
                              versionCode / versionName / buildMode from them)
 
 Prints each file's link; exits non-zero on failure.

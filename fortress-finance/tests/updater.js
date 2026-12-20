@@ -1,6 +1,6 @@
 // Settings → About → "Check for updates" (android/.../AppUpdater.java), tested against a stand-in
 // for the Android bridge, since Drive and Android's installer only run on a real phone.
-// Run: NODE_PATH=$(npm root -g) node moneyfort/tests/updater.js
+// Run: NODE_PATH=$(npm root -g) node fortress-finance/tests/updater.js
 const { chromium } = require('playwright');
 const path = require('path');
 const FILE = 'file://' + path.join(__dirname, '../dist/FortressFinance.html');
