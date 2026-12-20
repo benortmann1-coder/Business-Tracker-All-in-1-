@@ -15,11 +15,14 @@ Two ways to sign in (pick one):
 What to upload:
 - APK_PATH                 : path to the .apk (required)
 - GDRIVE_FOLDER_ID         : target folder id (optional with OAuth: defaults to My Drive)
-- FIXED_NAME               : if set (e.g. "WealthTrack.apk"), the same Drive file is
+- FIXED_NAME               : if set (e.g. "FortressFinance.apk"), the same Drive file is
                              replaced on every run, so its link never changes
 - otherwise the file is named "<FILE_PREFIX>-<BUILD_LABEL>.apk" (a new file per build)
 - EXTRA_UPLOADS            : optional extra files, one per line: "<path>|<drive name>|<mime>"
                              (always replaced in place by name)
+- APK_APP_PROPERTIES       : optional "key=value" pairs, one per line or comma-separated, saved
+                             as Drive appProperties on the APK (Fortress Finance's in-app updater reads
+                             versionCode / versionName / buildMode from them)
 
 Prints each file's link; exits non-zero on failure.
 """
@@ -67,15 +70,29 @@ def find_existing(drive, name, folder_id):
     return files[0]["id"] if files else None
 
 
-def upload(drive, path, name, mime, folder_id, replace):
+def app_properties():
+    raw = os.environ.get("APK_APP_PROPERTIES") or ""
+    props = {}
+    for part in raw.replace(",", "\n").splitlines():
+        if "=" in part:
+            k, v = part.split("=", 1)
+            if k.strip():
+                props[k.strip()] = v.strip()
+    return props
+
+
+def upload(drive, path, name, mime, folder_id, replace, props=None):
     media = MediaFileUpload(str(path), mimetype=mime, resumable=True)
     existing = find_existing(drive, name, folder_id) if replace else None
     fields = "id,name,webViewLink,size"
     if existing:
-        result = drive.files().update(fileId=existing, media_body=media, fields=fields, supportsAllDrives=True).execute()
+        body = {"appProperties": props} if props else None
+        result = drive.files().update(fileId=existing, body=body, media_body=media, fields=fields, supportsAllDrives=True).execute()
         verb = "Updated"
     else:
         body = {"name": name}
+        if props:
+            body["appProperties"] = props
         if folder_id:
             body["parents"] = [folder_id]
         result = drive.files().create(body=body, media_body=media, fields=fields, supportsAllDrives=True).execute()
@@ -106,7 +123,10 @@ def main() -> int:
 
     fixed = os.environ.get("FIXED_NAME")
     if fixed:
-        upload(drive, apk, fixed, APK_MIME, folder_id, replace=True)
+        props = app_properties()
+        upload(drive, apk, fixed, APK_MIME, folder_id, replace=True, props=props)
+        if props:
+            print("Tagged " + fixed + " with " + ", ".join(f"{k}={v}" for k, v in props.items()))
     else:
         label = os.environ.get("BUILD_LABEL", "build")
         upload(drive, apk, f"{os.environ.get('FILE_PREFIX', 'bevelry')}-{label}.apk", APK_MIME, folder_id, replace=False)
