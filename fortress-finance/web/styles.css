@@ -1953,3 +1953,7 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
   .tx-act { grid-column: 2; grid-row: 2; justify-content: flex-end; margin: -8px -8px -6px 0; }
   .cal .ev.bill { padding: 0; display: inline-block; }
 }
+
+.debt-row .d-link { margin-top: 8px; min-height: 40px; }
+.debt-note { margin: 12px 0; }
+.debt-note .link { min-height: 32px; font-weight: 700; }

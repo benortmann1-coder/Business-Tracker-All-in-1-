@@ -1964,6 +1964,10 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
   .cal .ev.bill { padding: 0; display: inline-block; }
 }
 
+.debt-row .d-link { margin-top: 8px; min-height: 40px; }
+.debt-note { margin: 12px 0; }
+.debt-note .link { min-height: 32px; font-weight: 700; }
+
 </style>
 </head>
 <body>
@@ -7433,7 +7437,7 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/terms/';
-  const APP_VERSION = '1.10.1'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.10.2'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -8055,7 +8059,7 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
     const col = c => order.filter(k => WIDGETS[k].col === c).map(k => WIDGETS[k].html()).join('');
     const guest = W.settings().guest && GD.supported() && !(W.settings().account && W.settings().account.email);
     return window.WTRoadUI.renderHome({
-      banner: guest ? `<div class="callout red guest-banner">${ic('alert')}<div><b>Guest mode: your data is not backed up.</b> If you lose or reset this phone, it's gone. <button class="link" data-act="gdSignIn">Sign in with Google</button></div></div>` : '',
+      banner: debtBillNote() + (guest ? `<div class="callout red guest-banner">${ic('alert')}<div><b>Guest mode: your data is not backed up.</b> If you lose or reset this phone, it's gone. <button class="link" data-act="gdSignIn">Sign in with Google</button></div></div>` : ''),
       html: `<div class="row wrap rd-month">${monthSel('month', ui.month)}</div>${col('top')}${homeExt('renderDashboardTop')}<div class="split" style="margin-top:30px"><div>${col('main')}</div><div>${col('side')}</div></div>`,
     });
   }
@@ -8093,7 +8097,7 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
       list = (prevOver.length ? `<div class="group-h" style="padding-top:14px"><span class="t over">Still unpaid from earlier months</span><span class="s"><b>${fmt(prevOver.reduce((a, x) => a + x.s.remaining, 0))}</b></span></div><div class="list">${prevOver.map(x => billRow(x.i)).join('')}</div>` : '') + (items.length ? renderBillGroups(items, group, { month: mk }) : '');
     }
     return rangeSeg + `
-      ${billToolbar(counts, true, filterSummary(items))}
+      ${debtBillNote()}${billToolbar(counts, true, filterSummary(items))}
       <div>${list || `<div class="empty">${W.billsShownInMonth(mk).length ? '<b>No bills match</b>Try a different filter or search.' : '<b>No bills for ' + W.monthLabel(mk) + '</b>Generate the month or add a bill.'}</div>`}</div>
       ${billSummary(o, pct)}
       <details class="month-tools"${ui.monthToolsOpen ? ' open' : ''}><summary>${ic('gear')}Month tools</summary><div class="foot-actions"><button class="btn sm ghost" data-act="refreshMonth">${ic('cal')}Refresh due dates</button><button class="btn sm ghost" data-act="genNext">${ic('plus')}Generate next month</button><button class="btn sm ghost danger" data-act="resetMonth">${ic('undo')}Reset this month…</button></div></details>`;
@@ -8902,17 +8906,54 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
     const pi = W.debtPI ? W.debtPI(d) : (d.minCents || 0), escrow = W.debtEscrow ? W.debtEscrow(d) : 0;
     const one = W.simulatePayoff([{ id: d.id, name: d.name, balanceCents: bal, aprCenti: d.aprCenti, minCents: pi }], 0, 'minimum');
     const plus = W.simulatePayoff([{ id: d.id, name: d.name, balanceCents: bal, aprCenti: d.aprCenti, minCents: pi }], 5000, 'avalanche');
-    const bills = W.list('templates').filter(t => t.debtId === d.id && !t.deleted);
+    const noBill = debtsWithoutBill().some(x => x.id === d.id);
     const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
     const payoff = bal <= 0 ? '<span class="pos">Paid off</span>' : one.months ? `${W.monthLabel(W.addMonthKey(curMonth(), one.months), true)}<div class="tiny faint">${fmt(one.totalInterest)} interest${plus.months && one.months - plus.months > 0 ? ` · +${fmt0(5000)}/mo saves ${fmt(one.totalInterest - plus.totalInterest)}` : ''}</div>` : '<span class="neg">Minimum doesn\'t cover interest</span>';
     return `<div class="debt-row ${d.closed ? 'closed' : ''}" data-debt="${d.id}">
-      <div class="d-name"><b>${esc(d.name)}</b><div class="tiny muted">${esc(DEBT_TYPES[d.type] || d.type)} · ${esc(W.pctStr(d.aprCenti || 0))} APR · due the ${esc(ord(+d.dueDay || 1))}${bills.length ? '' : ' · <span class="warn">no linked bill</span>'}</div></div>
+      <div class="d-name"><b>${esc(d.name)}</b><div class="tiny muted">${esc(DEBT_TYPES[d.type] || d.type)} · ${esc(W.pctStr(d.aprCenti || 0))} APR · due the ${esc(ord(+d.dueDay || 1))}${noBill ? ' · <span class="warn">payment not in Bills</span>' : ''}</div>${noBill ? `<button type="button" class="btn sm d-link" data-act="debtBill" data-id="${d.id}">Add payment to Bills</button>` : ''}</div>
       <div class="d-bal r num"><b>${fmt(bal)}</b></div>
       <div class="d-min r num">${fmt(d.minCents || 0)}<span class="tiny faint m-lbl"> min</span>${escrow ? `<div class="tiny faint">incl. ${fmt(escrow)} escrow</div>` : ''}</div>
       <div class="d-util">${util != null ? `<div class="util"><span class="progress thin ${util > 70 ? 'over' : util > 30 ? 'warn' : ''}"><i style="width:${Math.min(100, util)}%"></i></span><span class="num tiny ${util > 70 ? 'neg' : ''}">${util}%</span></div>` : '<span class="faint tiny">—</span>'}</div>
       <div class="d-pay small">${payoff}</div>
       <div class="d-act"><button class="btn sm" data-act="debtPay" data-id="${d.id}" title="Make an extra payment">Pay extra</button><button class="btn sm icon ghost" data-act="debtMenu" data-id="${d.id}" aria-label="More for ${esc(d.name)}">${ic('dots')}</button></div>
     </div>`;
+  }
+  // Debts still owed whose monthly payment is in no bill: Bills, paychecks and the forecast can't see that payment.
+  const liveBill = t => !t.deleted && t.status !== 'cancelled';
+  const debtsWithoutBill = () => W.debts().filter(d => !d.closed && d.minCents > 0 && W.debtBalance(d.id) > 0 && !W.list('templates').some(t => t.debtId === d.id && liveBill(t)));
+  const debtBillCat = type => type === 'credit_card' ? 'cat_credit_cards' : type === 'mortgage' ? (W.D.categories.cat_mortgage ? 'cat_mortgage' : 'cat_housing') : 'cat_loans';
+  function debtBillNote() {
+    const l = debtsWithoutBill(); if (!l.length) return '';
+    const sum = fmt(l.reduce((a, d) => a + d.minCents, 0));
+    return `<div class="callout debt-note">${ic('alert')}<div>${l.length === 1 ? `Your ${sum} monthly payment for <b>${esc(l[0].name)}</b> isn't in your bills, so it isn't counted here.` : `Payments for ${l.length} debts (${sum} a month) aren't in your bills, so they aren't counted here.`} ${l.length === 1 ? `<button type="button" class="link" data-act="debtBill" data-id="${l[0].id}">Add it</button>` : '<a class="link" href="#/debts">Add them on the Debt page</a>'}</div></div>`;
+  }
+  // Put a debt's payment in Bills: a new monthly bill, or a bill that's already there and just isn't connected to the debt
+  function debtBillModal(id) {
+    const d = W.D.debts[id]; if (!d) return;
+    const due = W.dateInMonthClamped(curMonth(), +d.dueDay || 1), first = due >= today() ? due : W.dateInMonthClamped(W.addMonthKey(curMonth(), 1), +d.dueDay || 1);
+    const loose = W.list('templates').filter(t => liveBill(t) && !t.debtId);
+    const words = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), dn = words(d.name);
+    const match = dn && loose.find(t => { const n = words(t.name); return n && ((' ' + n + ' ').includes(' ' + dn + ' ') || (' ' + dn + ' ').includes(' ' + n + ' ')); });
+    modal({
+      title: 'Add ' + esc(d.name) + ' to Bills', submit: 'Save',
+      body: `<div class="form-grid">
+        ${loose.length ? field('Which bill?', `<select class="input" name="bill">${opt('', 'Make a new monthly bill', match ? match.id : '')}${loose.map(t => opt(t.id, 'Already there: ' + t.name, match ? match.id : '')).join('')}</select>`, 'full') : ''}
+        ${field('Monthly payment', moneyInput('amount', d.minCents), 'new-only')}
+        ${field('First due date', `<input class="input" type="date" name="date" value="${first}">`, 'new-only')}
+      </div><p class="tiny muted" data-help></p>`,
+      onMount: f => {
+        const sel = f.elements.bill, sync = () => { const old = sel && sel.value; $$('.new-only', f).forEach(el => { el.style.display = old ? 'none' : ''; }); f.querySelector('[data-help]').textContent = old ? 'The bill keeps its amount and dates. Paying it will lower what you owe on ' + d.name + '.' : 'It repeats every month in Bills, and paying it lowers what you owe on ' + d.name + '.'; };
+        if (sel) sel.addEventListener('change', sync); sync();
+      },
+      onSubmit: f => {
+        if (f.bill) W.updateTemplate(f.bill, { debtId: id }, { mode: 'future', fromMonth: curMonth() });
+        else {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) throw new UserError('Pick a date');
+          W.addTemplate({ name: d.name, amountCents: needMoney(f.amount, 'amount'), anchor: f.date, frequency: 'monthly', category: debtBillCat(d.type), debtId: id });
+        }
+        toast(d.name + ' is in your bills'); refresh();
+      },
+    });
   }
   function debtModal(id) {
     const d = id ? W.D.debts[id] : null;
@@ -8955,7 +8996,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
         if (d) { data.closed = !!f.closed; W.updateDebt(id, data); }
         else {
           const nd = W.addDebt(Object.assign(data, { startBalanceCents: needMoney(f.balance || '0', 'balance', true), startDate: today() }));
-          if (f.mkBill && data.minCents > 0) { const mk = W.dateInMonthClamped(curMonth(), data.dueDay); W.addTemplate({ name: data.name, amountCents: data.minCents, anchor: mk >= today() ? mk : W.addMonthsClamp(mk, 1), frequency: 'monthly', category: data.type === 'credit_card' ? 'cat_credit_cards' : data.type === 'mortgage' ? (W.D.categories.cat_mortgage ? 'cat_mortgage' : 'cat_housing') : 'cat_loans', debtId: nd.id }); }
+          if (f.mkBill && data.minCents > 0) { const mk = W.dateInMonthClamped(curMonth(), data.dueDay); W.addTemplate({ name: data.name, amountCents: data.minCents, anchor: mk >= today() ? mk : W.addMonthsClamp(mk, 1), frequency: 'monthly', category: debtBillCat(data.type), debtId: nd.id }); }
         }
         toast('Saved'); refresh();
       },
@@ -10777,6 +10818,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     deleteExpense: async d => { const e = W.D.expenses[d.id]; if (await confirmBox('Delete expense?', `${esc(e.description || W.catName(e.category))} · ${fmt(e.amountCents)} on ${W.dateLabel(e.date)}${e.sourceId && e.sourceId.startsWith('debt:') ? '. The charge is also removed from the card balance.' : ''}`, 'Delete', true)) { W.deleteExpense(d.id); toast('Expense deleted'); refresh(); } },
     viewReceipt: d => { const r = W.D.receipts[d.id]; const src = r && safeImg(r.dataUrl); if (src) modal({ title: 'Receipt', footer: false, body: `<img src="${src}" style="width:100%;border-radius:12px" alt="Receipt">` }); else toast('This receipt image is missing or damaged', { error: true }); },
     addDebt: () => debtModal(),
+    debtBill: d => debtBillModal(d.id),
     debtMenu: (d, el) => menu(el, [{ label: 'Edit', icon: 'edit', run: () => debtModal(d.id) }, { label: 'Extra payment', icon: 'cash', run: () => debtTxnModal(d.id, 'pay') }, { label: 'Add charge / purchase', icon: 'plus', run: () => debtTxnModal(d.id, 'charge') }, { label: 'Update balance from statement', icon: 'edit', run: () => debtTxnModal(d.id, 'balance') }, { label: 'History', icon: 'list', run: () => debtHistory(d.id) }, '-', { label: 'Remove debt', icon: 'trash', danger: true, run: async () => { if (await confirmBox('Remove debt?', 'It is hidden from totals. Bills and payments are kept.', 'Remove', true)) { W.updateDebt(d.id, { deleted: true }); refresh(); } } }]),
     debtPay: d => debtTxnModal(d.id, 'pay'), debtCharge: d => debtTxnModal(d.id, 'charge'), debtBalance: d => debtTxnModal(d.id, 'balance'), debtHistory: d => debtHistory(d.id),
     voidDebtTxn: async d => { if (await confirmBox('Void this entry?', 'It stays in history but stops affecting the balance.', 'Void', true)) { const x = W.D.debtTxns[d.id]; x.voided = true; W.save('debtTxns', x); closeAllModals(); refresh(); } },

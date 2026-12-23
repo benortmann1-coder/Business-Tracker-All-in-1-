@@ -89,6 +89,24 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fa
   const s0 = await savings(); await open('transfer'); await key('20'); await save();
   ok(await savings() === s0 + 2000, 'transfer reaches savings');
 
+  // ---------------- a debt whose payment is in no bill
+  const debts = () => page.evaluate(() => { const o = WTRoadUI.outlook(); return o.series[o.series.length - 1].balance; });
+  const did = await page.evaluate(() => { const d = WT.addDebt({ name: 'Discover', type: 'credit_card', aprCenti: 2624, minCents: 18500, dueDay: 1, startBalanceCents: 787033, startDate: WT.todayStr(), autoInterest: false }); WTApp.refresh(); return d.id; });
+  await go(page, 'bills'); ok(/\$185\.00 monthly payment for Discover isn't in your bills/.test(await page.locator('.debt-note').textContent()), 'Bills says a debt payment is missing');
+  await go(page, 'dashboard'); ok(await page.locator('.debt-note').count() === 1, 'Ahead says it too');
+  const end0 = await debts(); await go(page, 'debts');
+  await page.locator(`.debt-row[data-debt="${did}"] [data-act=debtBill]`).tap(); await page.waitForTimeout(150);
+  ok(await page.inputValue('.modal [name=date]') === '2027-01-01' && await page.inputValue('.modal [name=amount]') === '185.00', 'offers the minimum on its next due day');
+  await page.click('.modal [type=submit]'); await page.waitForTimeout(250);
+  ok(await page.evaluate(id => Object.values(WT.D.instances).some(i => i.debtId === id && i.dueDate === '2027-01-01' && i.amountCents === 18500), did) && await debts() === end0 - 2 * 18500, 'now in Bills and in the forecast (Jan and Feb)');
+  ok(await page.locator(`[data-debt="${did}"] [data-act=debtBill]`).count() === 0, 'the button goes away');
+  // a bill that is there but not connected: connecting never makes a second one
+  const two = await page.evaluate(() => { const t = WT.addTemplate({ name: 'Chase card payment', amountCents: 4000, frequency: 'monthly', anchor: '2027-01-09', category: 'cat_credit_cards' }); const d = WT.addDebt({ name: 'Chase', type: 'credit_card', aprCenti: 0, minCents: 4000, dueDay: 9, startBalanceCents: 50000, startDate: WT.todayStr(), autoInterest: false }); WTApp.refresh(); return { t: t.id, d: d.id, n: Object.keys(WT.D.templates).length, i: Object.keys(WT.D.instances).length }; });
+  await page.locator(`.debt-row[data-debt="${two.d}"] [data-act=debtBill]`).tap(); await page.waitForTimeout(150);
+  ok(await page.inputValue('.modal [name=bill]') === two.t, 'suggests the bill with the same name');
+  await page.click('.modal [type=submit]'); await page.waitForTimeout(250);
+  ok(await page.evaluate(x => WT.D.templates[x.t].debtId === x.d && Object.keys(WT.D.templates).length === x.n && Object.keys(WT.D.instances).length === x.i && Object.values(WT.D.instances).filter(i => i.templateId === x.t).every(i => i.debtId === x.d), two), 'connects it without adding a bill');
+
   // ---------------- white header text is readable in every color theme
   const contrast = await page.evaluate(async () => {
     const lum = c => { const v = c.map(x => (x /= 255) <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
