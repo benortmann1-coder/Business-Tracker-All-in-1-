@@ -384,7 +384,8 @@
   function replaceable(i) { return !hasPayments(i.id) && !i.skipped && !(i.custom && (i.custom.amount || i.custom.due || i.custom.note)) && !i.paycheckKey; }
 
   // changes: {name, category, method, accountId, notes, debtId, payFrom, subscription, amountCents, frequency, interval, unit, anchor}
-  // scope: {mode:'this', instanceId} | {mode:'future', fromMonth}
+  // scope: {mode:'this', instanceId} | {mode:'future', fromMonth, fromDate}
+  //   fromDate = the due date being edited; unpaid bills due before it stay when the due date changes
   WT.updateTemplate = function (id, ch, scope) {
     const t = WT.D.templates[id]; if (!t) throw new Error('No bill');
     scope = scope || { mode: 'future', fromMonth: monthOf(todayStr()) };
@@ -421,14 +422,19 @@
     save('templates', t);
     // reconcile instances from `from` onward
     let changed = 0;
+    const lastMonth = maxMonth(maxMonth(WT.settings().generatedThrough || '', monthOf(todayStr())), scope.fromMonth);
+    const willExist = new Set(templateOccurrences(t, from, monthEnd(lastMonth)).map(o => o.date));
+    const datesChanged = ['frequency', 'interval', 'unit', 'anchor'].some(k => String(sched[k]) !== String(cur[k])) || sched.eom !== !!cur.eom;
+    // an unpaid bill the schedule no longer lands on is only dropped if this edit is what moved it
+    const keepAsIs = i => !willExist.has(i.periodKey) && (!datesChanged || (scope.fromDate && i.periodKey < scope.fromDate));
     for (const i of vals('instances').filter(x => x.templateId === id && x.periodKey >= from)) {
-      if (replaceable(i)) { del('instances', i.id); changed++; continue; }
+      if (replaceable(i) && !keepAsIs(i)) { del('instances', i.id); changed++; continue; }
       // kept (has history or overrides): refresh descriptive fields only when unpaid
       if (instPaid(i.id) < i.amountCents) {
         i.name = t.name; i.category = t.category; i.debtId = t.debtId;
         if (!i.custom.amount && !hasPayments(i.id)) i.amountCents = sched.amountCents;
         // kept only because it was skipped or moved to another paycheck: follow the new due date too
-        if (!hasPayments(i.id) && !i.custom.due && monthlyish(sched)) {
+        if (!hasPayments(i.id) && !i.custom.due && monthlyish(sched) && !keepAsIs(i)) {
           const occ = templateOccurrences(t, monthStart(i.periodMonth), monthEnd(i.periodMonth))[0];
           if (occ) i.dueDate = occ.date;
         }

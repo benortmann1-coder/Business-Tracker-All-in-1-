@@ -951,6 +951,7 @@
     </div>`;
   }
   function mountBillForm(form) {
+    form.dataset.anchor = form.anchor.value;
     if (form.remMode) { const rs = () => { const box = $('.rem-custom', form); if (box) box.style.display = form.remMode.value === 'custom' ? '' : 'none'; }; form.remMode.addEventListener('change', rs); rs(); }
     const freq = form.frequency; const sync = () => { $$('.custom-only', form).forEach(e => e.style.display = freq.value === 'custom' ? '' : 'none'); };
     freq.addEventListener('change', sync); sync();
@@ -993,6 +994,16 @@
     const anchor = eom && /^\d{4}-\d{2}$/.test(f.eomMonth || '') ? W.monthEnd(f.eomMonth) : needDate(f.anchor, 'due date');
     return { name: f.name, amountCents: needMoney(f.amount, 'amount'), anchor: eom ? W.monthEnd(W.monthOf(anchor)) : anchor, frequency: f.frequency, interval: Math.max(1, parseInt(f.interval, 10) || 1), unit: f.unit, category: f.category, accountId: f.source, method: f.method || '', debtId: f.debtId || null, payFrom: f.payFrom || 'auto', subscription: !!f.sub, autopay: !!f.autopay, eom: eom, payByDay: MONTHLY_FREQ(f) && !f.autopay && /^\d{4}-\d{2}-\d{2}$/.test(f.payByDate || '') ? +f.payByDate.slice(8, 10) : null, notes: f.notes || '', reminder: f.scope === 'this' ? undefined : readBillReminder(f) };
   }
+  // The form shows the next due date, which isn't always the date the schedule counts from (a bill due the 31st
+  // shows Feb 28). Pass a date on only when you changed it or how often the bill repeats; otherwise saving a new
+  // name or amount would restart the schedule there and drop the unpaid bill before it.
+  function keepSchedule(form, d) {
+    const was = n => { const el = form.elements[n]; return el.tagName === 'SELECT' ? [...el.options].find(o => o.defaultSelected) || el.options[0] : el; };
+    const same = form.anchor.value === form.dataset.anchor && was('frequency').value === d.frequency
+      && (d.frequency !== 'custom' || (String(d.interval) === (form.interval.defaultValue || '1') && was('unit').value === d.unit)) && form.eom.defaultChecked === d.eom;
+    if (same) delete d.anchor;
+    return d;
+  }
   function addBill(anchor) {
     modal({ title: 'Add bill', body: billForm({ mode: 'add', anchor }), submit: 'Add bill', onMount: mountBillForm, onSubmit: f => { const d = readBillForm(f); W.addTemplate(d); W.ensureGenerated(W.addMonthKey(ui.month > curMonth() ? ui.month : curMonth(), 1)); toast(d.name + ' added'); refresh(); } });
   }
@@ -1003,13 +1014,14 @@
     const i = W.D.instances[instId]; const t = W.D.templates[i.templateId];
     modal({
       title: 'Edit ' + esc(i.name), body: billForm({ mode: 'edit', t, inst: i }), footer: delFooter(t), onMount: (f, close) => { mountBillForm(f); bindDel(f, close, t); },
-      onSubmit: f => {
+      onSubmit: (f, form) => {
         const d = readBillForm(f);
+        if (f.scope !== 'this') keepSchedule(form, d);
         if (f.scope === 'this' || !t || t.deleted) {
           W.updateTemplate(i.templateId, { name: d.name, amountCents: d.amountCents, anchor: d.anchor, category: d.category, accountId: d.accountId, method: d.method, notes: d.notes }, { mode: 'this', instanceId: i.id });
           toast('Updated for ' + W.monthLabel(W.monthOf(i.periodKey)) + ' only');
         }
-        else { const r = W.updateTemplate(t.id, d, { mode: 'future', fromMonth: W.monthOf(i.periodKey) }); toast('Updated from ' + W.monthLabel(W.monthOf(i.periodKey)) + ' on' + (r.changed ? '' : '')); }
+        else { const r = W.updateTemplate(t.id, d, { mode: 'future', fromMonth: W.monthOf(i.periodKey), fromDate: i.periodKey }); toast('Updated from ' + W.monthLabel(W.monthOf(i.periodKey)) + ' on' + (r.changed ? '' : '')); }
         refresh();
       },
     });
@@ -1018,7 +1030,7 @@
     const t = W.D.templates[id];
     modal({
       title: 'Edit ' + esc(t.name), body: `<div class="callout blue small" style="margin-bottom:12px">${ic('clock')}<div>Changes apply from <b>${W.monthLabel(curMonth())}</b> on. Earlier months and payments you've already made keep their amounts.</div></div>` + billForm({ mode: 'tpl', t }), footer: delFooter(t), onMount: (f, close) => { mountBillForm(f); bindDel(f, close, t); },
-      onSubmit: f => { const d = readBillForm(f); W.updateTemplate(id, d, { mode: 'future', fromMonth: curMonth() }); toast(t.name + ' updated'); refresh(); },
+      onSubmit: (f, form) => { const shown = form.dataset.anchor; const d = keepSchedule(form, readBillForm(f)); W.updateTemplate(id, d, { mode: 'future', fromMonth: curMonth(), fromDate: shown }); toast(t.name + ' updated'); refresh(); },
     });
   }
   function paymentModal(instId) {

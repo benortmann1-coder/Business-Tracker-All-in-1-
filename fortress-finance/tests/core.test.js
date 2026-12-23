@@ -910,3 +910,26 @@ test('changing the payday keeps paychecks already received', () => {
   WT.updateIncome(inc.id, { schedule: 'monthly', day1: 20 });
   assert.equal(received('2026-10'), 300000);
 });
+
+test('editing a bill keeps its unpaid entries unless the due date is what changed', () => {
+  fresh(true);
+  const dates = id => WT.instancesBetween('2026-10-01', '2026-12-31').filter(i => i.templateId === id).map(i => i.dueDate + ' ' + i.amountCents);
+  // overdue this month, renamed with a new amount
+  const e = WT.addTemplate({ name: 'Electric', amountCents: 11000, anchor: '2026-11-02', frequency: 'monthly' });
+  WT.updateTemplate(e.id, { name: 'Electric Co', amountCents: 12000 }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-12-02' });
+  assert.deepEqual(dates(e.id), ['2026-11-02 12000', '2026-12-02 12000']);
+  // the next due date moves: the overdue one stays where it is, also after another edit
+  WT.updateTemplate(e.id, { anchor: '2026-12-15' }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-12-02' });
+  assert.deepEqual(dates(e.id), ['2026-11-02 12000', '2026-12-15 12000']);
+  WT.updateTemplate(e.id, { name: 'Power' }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-12-15' });
+  WT.updateTemplate(e.id, { amountCents: 13000 }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-12-15' });
+  assert.deepEqual(dates(e.id), ['2026-11-02 13000', '2026-12-15 13000']);
+  // the entry itself moves within its month: it's replaced, not doubled
+  const w = WT.addTemplate({ name: 'Water', amountCents: 4000, anchor: '2026-11-10', frequency: 'monthly' });
+  WT.updateTemplate(w.id, { anchor: '2026-11-20' }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-11-10' });
+  assert.deepEqual(dates(w.id), ['2026-11-20 4000', '2026-12-20 4000']);
+  // weekly: moving one from Tuesday to Wednesday keeps the earlier unpaid weeks
+  const d = WT.addTemplate({ name: 'Daycare', amountCents: 20000, anchor: '2026-11-03', frequency: 'weekly' });
+  WT.updateTemplate(d.id, { anchor: '2026-11-18' }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-11-17' });
+  assert.deepEqual(dates(d.id).slice(0, 4).map(x => x.slice(0, 10)), ['2026-11-03', '2026-11-10', '2026-11-18', '2026-11-25']);
+});
