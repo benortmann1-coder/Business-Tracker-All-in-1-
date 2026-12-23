@@ -60,6 +60,8 @@
   const ui = Object.assign({ route: 'dashboard', month: curMonth(), billFilter: 'all', billSort: 'due-asc', billGroup: 'none', upRange: '14', upGroup: 'timeline', upPaid: false, billSearch: '', billCat: '', billsTab: 'month', pcKey: null, expSearch: '', expCat: '', expSort: 'date', histSearch: '', histKind: '', histSort: 'date-desc', histFrom: '', histTo: '', payoffExtra: 10000, calMonth: curMonth(), repMonth: curMonth() }, (() => { try { return JSON.parse(localStorage.getItem('wt.ui') || '{}'); } catch (e) { return {}; } })());
   // ui comes from localStorage (untrusted): keep only well-formed values
   ['month', 'calMonth', 'repMonth'].forEach(k => { if (!/^\d{4}-\d{2}$/.test(ui[k] || '')) ui[k] = curMonth(); });
+  // the months you were looking at are remembered for the day; a new day opens on the current month
+  if (ui.savedOn !== today()) { ui.month = ui.calMonth = ui.repMonth = curMonth(); }
   ['histFrom', 'histTo'].forEach(k => { if (!/^(\d{4}-\d{2}-\d{2})?$/.test(ui[k] || '')) ui[k] = ''; });
   ui.expOpen = Array.isArray(ui.expOpen) ? ui.expOpen.filter(x => typeof x === 'string').slice(0, 30) : [];
   ['billSearch', 'billCat', 'expSearch', 'expCat', 'histSearch', 'histKind', 'billFilter', 'billSort', 'billView', 'billsTab', 'expSort', 'histSort'].forEach(k => { if (typeof ui[k] !== 'string') ui[k] = ''; else ui[k] = ui[k].slice(0, 200); });
@@ -68,7 +70,7 @@
   if (ui.pcPickedOn != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(ui.pcPickedOn))) ui.pcPickedOn = null;
   ui.pcOvOpen = Array.isArray(ui.pcOvOpen) ? ui.pcOvOpen.filter(x => typeof x === 'string').slice(-12) : [];
   // with app lock on, don't leave typed search text (bill names) in unencrypted localStorage
-  function saveUi() { try { const u = Object.assign({}, ui); if (S.key) { u.billSearch = u.expSearch = u.histSearch = ''; } localStorage.setItem('wt.ui', JSON.stringify(u)); } catch (e) { /* storage blocked */ } }
+  function saveUi() { try { const u = Object.assign({}, ui, { savedOn: today() }); if (S.key) { u.billSearch = u.expSearch = u.histSearch = ''; } localStorage.setItem('wt.ui', JSON.stringify(u)); } catch (e) { /* storage blocked */ } }
   const IMG_DATA = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
   const safeImg = u => (typeof u === 'string' && IMG_DATA.test(u)) ? u : '';
 
@@ -4150,7 +4152,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       let lastGreet = greeting();
       setInterval(() => { const g = greeting(); if (g !== lastGreet) { lastGreet = g; if (ui.route === 'dashboard' && document.visibilityState === 'visible') refresh(); } else if (render.day && render.day !== today() && document.visibilityState === 'visible' && !document.querySelector('.overlay')) refresh(); }, 60000);
       let lastDay = today();
-      setInterval(() => { if (today() !== lastDay && document.visibilityState === 'visible') { lastDay = today(); W.runMaintenance(); refresh(); } }, 60000);
+      setInterval(() => { if (today() !== lastDay && document.visibilityState === 'visible') { const was = lastDay.slice(0, 7); lastDay = today(); if (was !== curMonth()) ['month', 'calMonth', 'repMonth'].forEach(k => { if (ui[k] === was) ui[k] = curMonth(); }); W.runMaintenance(); refresh(); } }, 60000);
       window.__wtReady = true;
     } catch (e) {
       console.error(e);
