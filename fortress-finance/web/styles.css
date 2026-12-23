@@ -1270,6 +1270,13 @@ body.reordering #main .bill[data-tpl]:not(.dragging), body.reordering #main tr[d
 .demo-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 12px 0 16px; border: 1px solid var(--line-2); border-left: 3px solid var(--auto); border-radius: 10px; background: var(--surface); font-size: 13px; color: var(--ink-2); }
 .demo-tag { font-weight: 800; letter-spacing: .08em; font-size: 13px; padding: 3px 8px; border-radius: 6px; background: var(--auto); color: #fff; }
 .demo-bar .grow { flex: 1 1 200px; }
+/* "a new version is available", top of every page */
+.upd-bar { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 12px 14px; margin: 12px 0 16px; border-radius: 16px; background: var(--partial-soft); color: var(--ink); font-size: 14px; }
+.upd-bar > svg { width: 20px; height: 20px; flex: none; color: var(--partial); }
+.upd-bar .grow { flex: 1 1 200px; min-width: 0; }
+.upd-bar b, .upd-bar .grow span { display: block; }
+.upd-bar .grow span { color: var(--ink-2); font-size: 13px; }
+.upd-btns { display: flex; gap: 8px; margin-left: auto; }
 /* quick Settings button, top right of every page */
 .topbar { position: relative; padding-right: 56px; }
 .topbar .quick-set { position: absolute; top: 0; right: 0; }
@@ -1869,7 +1876,7 @@ h2, .section-h h2, .modal-h h2, #main .hm-sec > h2 { font-weight: 700; letter-sp
 .hd.hd.bad { --hd-bg: #97201a; }
 @media (max-width: 900px) {
   .hd { margin: 0 -14px 8px; border-radius: 0; padding: 10px 14px 8px; }
-  #main > .hd:first-child { margin-top: calc(-18px - env(safe-area-inset-top)); padding-top: calc(10px + env(safe-area-inset-top)); }
+  #main > .hd:first-child, #main > #updSlot:empty:first-child + .hd { margin-top: calc(-18px - env(safe-area-inset-top)); padding-top: calc(10px + env(safe-area-inset-top)); }
   .hd .quick-set { right: -6px; }
 }
 /* the balance chart */
