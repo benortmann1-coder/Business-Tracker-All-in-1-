@@ -283,7 +283,7 @@
     const body = `<div class="seg add-kinds" role="group" aria-label="What to add">${KINDS.map(([k, l]) => `<button type="button" data-kind="${k}" class="${st.kind === k ? 'on' : ''}" aria-pressed="${st.kind === k}">${l}</button>`).join('')}</div>
       <label class="add-amt"><span aria-hidden="true">${esc(w.settings().currencySymbol || '$')}</span><input name="amount" inputmode="none" autocomplete="off" placeholder="0.00" aria-label="Amount" maxlength="12"></label>
       <div class="add-pane"></div><p class="add-res" role="status"></p>
-      <div class="keys" aria-hidden="true">${keys.map(k => `<button type="button" tabindex="-1" data-key="${k}">${k === 'del' ? ic('back') : k}</button>`).join('')}</div>`;
+      <div class="keys" role="group" aria-label="Number pad">${keys.map(k => `<button type="button" tabindex="-1" data-key="${k}"${k === 'del' ? ' aria-label="Delete last digit"' : k === '.' ? ' aria-label="Decimal point"' : ''}>${k === 'del' ? ic('back') : k}</button>`).join('')}</div>`;
     const m = u.modal({
       title: 'Add', cls: 'add-sheet', body, footer: `<button type="button" class="btn ghost" data-add="more">More options</button><button class="btn primary" type="submit">Save purchase</button>`,
       onMount: f => {

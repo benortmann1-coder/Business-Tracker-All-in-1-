@@ -52,9 +52,9 @@ const DATA = () => { const canon = v => Array.isArray(v) ? v.map(canon) : v && t
 
   // reachable: the Plan area in the bottom nav (the old Budgets page is gone)
   const navItems = await page.locator('.bottom-nav button').allTextContents();
-  ok(navItems.some(t => /Plan/.test(t)) && !navItems.some(t => /^\s*Budgets\s*$/.test(t)), 'bottom nav has Plan, no separate Budgets');
-  await page.evaluate(() => { WTApp.ui.hubLast = {}; }); await page.click('.bottom-nav [data-hub=plan]'); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => location.hash) === '#/smart' && /Smart Budget/.test(await page.locator('#main h1').textContent()), 'Plan opens Smart Budget at #/smart');
+  ok(navItems.some(t => /Budget/.test(t)) && !navItems.some(t => /^\s*Budgets\s*$/.test(t)), 'bottom nav has Budget, no separate Budgets');
+  await page.evaluate(() => { WTApp.ui.hubLast = {}; }); await page.click('.bottom-nav [data-hub=plan]'); await page.waitForTimeout(300); await page.click('.hub-tabs [data-nav-go=smart]'); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => location.hash) === '#/smart' && /Smart Budget/.test(await page.locator('#main h1').textContent()), 'Budget → Smart Budget opens at #/smart');
   await go(page, 'budgets');
   ok(await page.evaluate(() => WTApp.ui.route) === 'smart', 'old Budgets link opens Smart Budget');
   await go(page, 'dashboard');
@@ -86,7 +86,7 @@ const DATA = () => { const canon = v => Array.isArray(v) ? v.map(canon) : v && t
   await page.evaluate(() => { const u = JSON.parse(localStorage.getItem('wt.ui') || '{}'); delete u.sbSec; localStorage.setItem('wt.ui', JSON.stringify(u)); });
   await page.reload(); await page.waitForFunction(() => window.__wtReady); await go(page, 'smart');
   ok(await page.locator('#sbSec').inputValue() === 'compare', 'section also comes back from settings (another device / restored backup)');
-  await go(page, 'dashboard'); await page.locator('#main a[href="#/smart/plan"]').first().click(); await page.waitForTimeout(300);
+  await go(page, 'dashboard'); await page.evaluate(() => { const d = document.querySelector('details.rd-more'); if (d) d.open = true; }); await page.locator('#main a[href="#/smart/plan"]').first().click(); await page.waitForTimeout(300);
   ok(await page.locator('#sbSec').inputValue() === 'plan' && await page.locator('#sbPlans').isVisible(), 'the dashboard widget opens Smart Budget on My plan');
   await sec(page, 'compare');
   // deep links: a section name or a card id opens the right section and scrolls to the card
@@ -644,7 +644,7 @@ const DATA = () => { const canon = v => Array.isArray(v) ? v.map(canon) : v && t
     ok(await page.locator('#sbCmp .sb-ftbl thead').isVisible() && await page.locator('.sb-cards').evaluate(e => getComputedStyle(e).display) === 'grid', 'desktop: strategy cards in a grid and a comparison table');
     ok(await page.locator('nav.nav-group a[data-nav=smart]').count() === 1, 'desktop nav has Smart Budget');
     const ord = await page.locator('nav.nav-group a').evaluateAll(a => a.map(x => x.dataset.nav));
-    ok(ord.indexOf('paychecks') === ord.indexOf('smart') + 1 && !ord.includes('budgets'), 'nav: Smart Budget and Paychecks sit together under Plan; no Budgets');
+    ok(Math.abs(ord.indexOf('paychecks') - ord.indexOf('smart')) === 1 && !ord.includes('budgets'), 'nav: Smart Budget and Paychecks sit together under Budget; no Budgets');
     await shot(page, 'smart-desktop', true);
     await ctx.close();
   }

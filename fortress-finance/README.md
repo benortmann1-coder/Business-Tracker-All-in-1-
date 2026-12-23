@@ -14,7 +14,9 @@ Each install keeps its own data. The Android app, Chrome on your laptop and Safa
 
 ## What's in it
 
-- **Dashboard.** Shows monthly income, bills, paid and unpaid amounts, what's left after bills, available balance, upcoming and overdue bills, the current paycheck plan, spending progress, charts, a 60-day cash projection, debt, budgets and goals. You can show, hide and reorder the widgets in Settings.
+- **Ahead (home).** Says whether your money lasts, through which date, and the lowest it will get in the next 7 weeks, with the balance drawn day by day. Under it is "the road": every late bill, bill and payday in order, with what each one leaves. If the checking balance isn't known it asks for it instead of guessing. Month totals, the current paycheck, charts, budgets, goals and net worth are in the collapsed "This month" section; show, hide and reorder them in Settings.
+- **Forecast (Budget).** The same 7 weeks, with what-ifs: spend money, pay extra on a debt, or move a bill. Trying one changes nothing until you tap its button.
+- **Add (+).** One sheet for a purchase, bill, income or transfer, with a number pad and what it does to your lowest point.
 - **Bills.**
   - Recurring bills: weekly, every 2 weeks, monthly, quarterly, yearly, custom (every N days/weeks/months/years) or one time.
   - Each month gets its own copy of each bill, with its own paid/unpaid status.
@@ -112,6 +114,7 @@ Money is always stored as integer cents and parsed from strings, never with floa
 node --test fortress-finance/tests/core.test.js fortress-finance/tests/security.test.js   # unit tests
 node fortress-finance/tests/e2e.js          # browser smoke test (needs playwright)
 node fortress-finance/tests/functional.js   # clicks through every screen and action
+node fortress-finance/tests/road.js         # Ahead page, forecast what-ifs, late cards, Add sheet (uses dist/)
 node fortress-finance/tests/mobile.js       # phone layout at 360/390/412px, tablet, landscape
 node fortress-finance/tests/security.js     # XSS / malicious-restore checks
 node fortress-finance/tests/perf.js         # speed on 10 years of data

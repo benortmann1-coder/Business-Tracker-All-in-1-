@@ -33,7 +33,7 @@ const VIEWPORTS = [
   { name: 'tablet', viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true },
   { name: 'landscape', viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true },
 ];
-const ROUTES = ['dashboard', 'bills', 'paychecks', 'calendar', 'expenses', 'debts', 'smart', 'budgets', 'goals', 'reports', 'history', 'settings', 'settings/personal', 'settings/security', 'settings/theme', 'settings/notifications', 'settings/accounts', 'settings/categories', 'settings/data', 'settings/about'];
+const ROUTES = ['dashboard', 'bills', 'forecast', 'paychecks', 'calendar', 'expenses', 'debts', 'smart', 'budgets', 'goals', 'reports', 'history', 'settings', 'settings/personal', 'settings/security', 'settings/theme', 'settings/notifications', 'settings/accounts', 'settings/categories', 'settings/data', 'settings/about'];
 
 // layout probe run in page
 function probe(scopeSel) {
@@ -88,7 +88,7 @@ async function closeAll(page) { await page.keyboard.press('Escape'); await page.
 
 // modal openers: [route, label, async fn]
 const MODALS = [
-  ['bills', 'add bill', async p => { if (await p.locator('#main [data-act=addBill]').isVisible()) return p.click('#main [data-act=addBill]'); await p.click('.fab'); await p.click('#menu button:has-text("Add bill")'); }],
+  ['bills', 'add bill', async p => { if (await p.locator('#main [data-act=addBill]').isVisible()) return p.click('#main [data-act=addBill]'); await p.click('.fab'); await p.click('.add-sheet [data-kind=bill]'); }],
   ['bills', 'edit bill (this month)', async p => { await p.locator('.bill [data-act=billMenu]').first().click(); await p.locator('.menu button', { hasText: 'Edit bill' }).click(); }],
   ['bills', 'edit bill (future)', async p => { await p.locator('.bill [data-act=billMenu]').first().click(); await p.locator('.menu button', { hasText: 'Edit bill' }).click(); }],
   ['bills', 'bill menu', p => p.locator('.bill [data-act=billMenu]').first().click(), true],
@@ -103,7 +103,7 @@ const MODALS = [
   ['paychecks', 'receive check', p => p.locator('[data-act=receiveCheck]').first().click()],
   ['paychecks', 'extra income', p => p.locator('[data-act=addExtraIncome]').first().click()],
   ['paychecks', 'set-asides', p => p.locator('[data-act=setAsides]').first().click()],
-  ['expenses', 'add expense', async p => { const b = p.locator('#main [data-act=addExpense]:visible'); if (await b.count()) return b.first().click(); await p.click('.fab'); await p.click('#menu button:has-text("Add expense")'); }],
+  ['expenses', 'add expense', async p => { const b = p.locator('#main [data-act=addExpense]:visible'); if (await b.count()) return b.first().click(); await p.click('.fab'); await p.click('.add-sheet [data-kind=purchase]'); }],
   ['debts', 'add debt', p => p.click('[data-act=addDebt]')],
   ['debts', 'debt extra payment', p => p.locator('[data-act=debtPay]').first().click()],
   ['debts', 'debt charge', async p => { await p.locator('[data-act=debtMenu]').first().click(); await p.locator('#menu button', { hasText: 'Add charge' }).first().click(); }],
@@ -120,7 +120,9 @@ const MODALS = [
   ['settings/accounts', 'transfer', p => p.click('[data-act=addTransfer]')],
   ['settings/categories', 'add category', p => p.click('[data-act=addCat]')],
   ['settings/data', 'erase', p => p.click('[data-act=startOver]')],
-  ['dashboard', 'quick add menu', p => p.click('.fab'), true],
+  ['dashboard', 'add sheet', p => p.click('.fab')],
+  ['dashboard', 'add income', async p => { await p.click('.fab'); await p.click('.add-sheet [data-kind=income]'); }],
+  ['dashboard', 'add transfer', async p => { await p.click('.fab'); await p.click('.add-sheet [data-kind=transfer]'); }],
 ];
 
 (async () => {
@@ -153,7 +155,7 @@ const MODALS = [
     // toast must not cover the first Mark paid button area forever: check toast position vs bottom nav
     if (vp.name === '390') {
       await openRoute(page, 'bills');
-      await page.locator('.bill [data-act=markPaid]').first().click(); await page.waitForTimeout(200);
+      await page.locator('#main [data-act=markPaid]').first().click(); await page.waitForTimeout(200);
       const t = await page.evaluate(() => { const t = document.querySelector('.toast'); const n = document.querySelector('.bottom-nav'); const f = document.querySelector('.fab'); if (!t) return null; const a = t.getBoundingClientRect(), b = n.getBoundingClientRect(), c = f.getBoundingClientRect(); return { overlapNav: a.bottom > b.top, overlapFab: !(a.right < c.left || a.left > c.right || a.bottom < c.top || a.top > c.bottom) }; });
       if (!t) fail('[390] no toast after mark paid'); else { if (t.overlapNav) fail('[390] toast overlaps bottom nav'); if (t.overlapFab) fail('[390] toast overlaps FAB'); }
     }

@@ -89,7 +89,9 @@ const stored = page => page.evaluate(() => new Promise(res => { const r = indexe
     { const tx = await page.locator('#main').textContent(); ok(/Still to pay in/.test(tx) && (/Available now/.test(tx) || /Add what's in your account/.test(tx)), 'This month shows the summary (still to pay, money available or a prompt to add it)'); }
     const due = await page.evaluate(() => [...document.querySelectorAll('#main .bill[data-inst]')].map(b => WT.D.instances[b.dataset.inst].dueDate));
     const eom = await page.evaluate(() => WT.monthEnd(WT.monthOf(WT.todayStr())));
-    ok(due.length > 0 && due.every(d => d <= eom), 'This month shows bills due by ' + eom);
+    // when the next payday falls after month end, the bills around it are listed too
+    const last = await page.evaluate(eom => { const n = WT.nextPaycheck(WT.addDays(WT.todayStr(), 1)); return n && n.date > eom ? WT.addDays(n.date, 6) : eom; }, eom);
+    ok(due.length > 0 && due.every(d => d <= last), 'This month shows bills due by ' + last);
     ok(await page.locator('.up-range button').count() === 3 && !(await page.locator('.up-range button[data-r="30"], .up-range button[data-r="60"]').count()), 'range choices are End of month, Next month, Pick a date');
     await page.click('.up-range button[data-r=next]'); await page.waitForTimeout(250);
     const nmk = await page.evaluate(() => WT.addMonthKey(WT.monthOf(WT.todayStr()), 1));
@@ -108,12 +110,12 @@ const stored = page => page.evaluate(() => new Promise(res => { const r = indexe
     ok(/on/.test(await page.locator('.up-range button[data-r=month]').getAttribute('class')), 'an old 30/60-day choice falls back to End of month');
     // ---------------- greeting
     await go(page, 'dashboard');
-    const h1 = (await page.locator('#main h1').first().textContent()).trim();
+    const h1 = (await page.locator('#main .greet').first().textContent()).trim();
     ok(/^Good (Morning|Afternoon|Evening)$/.test(h1), 'no name yet: generic greeting "' + h1 + '"');
     await page.evaluate(() => { WT.saveSettings({ profile: { first: 'Sam' } }); WTApp.refresh(); }); await page.waitForTimeout(150);
     const hour = await page.evaluate(() => new Date().getHours());
     const want = hour < 12 ? 'Good Morning, Sam' : hour < 17 ? 'Good Afternoon, Sam' : 'Good Evening, Sam';
-    ok((await page.locator('#main h1').first().textContent()).trim() === want, 'greets by preferred name and local time: ' + want);
+    ok((await page.locator('#main .greet').first().textContent()).trim() === want, 'greets by preferred name and local time: ' + want);
     // ---------------- double tap never pays the bill that slides under your finger
     await go(page, 'bills'); await page.click('[data-act=billsTab][data-tab=upcoming]'); await page.click('.up-range button[data-r=month]'); await page.waitForTimeout(250);
     const before = await page.evaluate(() => Object.values(WT.D.payments).filter(p => !p.voided).length);

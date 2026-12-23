@@ -1878,7 +1878,7 @@ h2, .section-h h2, .modal-h h2, #main .hm-sec > h2 { font-weight: 700; letter-sp
 @media (prefers-color-scheme: dark) { :root[data-palette]:not([data-theme="light"]) .hd, :root:not([data-theme="light"]):not([data-theme="blue"]) body[data-month] .hd { --hd-bg: color-mix(in srgb, var(--brand) 34%, #0a1420); } }
 .hd.hd.bad { --hd-bg: #97201a; }
 @media (max-width: 900px) {
-  .hd { margin: 0 -16px 8px; border-radius: 0; padding: 10px 16px 8px; }
+  .hd { margin: 0 -14px 8px; border-radius: 0; padding: 10px 14px 8px; }
   #main > .hd:first-child { margin-top: calc(-18px - env(safe-area-inset-top)); padding-top: calc(10px + env(safe-area-inset-top)); }
   .hd .quick-set { right: -6px; }
 }
@@ -1958,9 +1958,13 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
 /* Bills: the month sits beside the title, and the total for the chosen filter is one line */
 .bills-top { gap: 10px; } .bills-top .month-sel { margin-left: auto; margin-right: 4px; } .bills-top .month-sel .m-label { min-width: 104px; font-size: 14px; }
 .filter-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; background: none; border: 0; padding: 4px 0 12px; margin: 0; border-radius: 0; } .filter-sum .fs-v { font-size: 18px; font-weight: 700; } .filter-sum .fs-l { flex-direction: row; display: flex; gap: 8px; font-size: 14px; color: var(--ink-2); } .filter-sum .fs-s, .filter-sum .fs-k { font-size: 14px; font-weight: 400; color: var(--ink-2); }
-@media (max-width: 640px) { .hd { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; } }
 .cal .ev.bill { min-height: 0; }
-@media (max-width: 640px) { .tx { padding: 11px 4px; } .tx > :nth-child(2) { grid-row: 1 / 3; } .tx-act { grid-column: 3; grid-row: 2; justify-content: flex-end; margin: -6px -8px -6px 0; } .tx > :first-child { align-self: start; padding-top: 2px; } }
+@media (max-width: 640px) {
+  .tx { padding: 11px 4px; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .tx-body { grid-column: 1; grid-row: 1; } .tx-date { grid-column: 1; grid-row: 2; } .tx-amt { grid-column: 2; grid-row: 1; align-self: start; }
+  .tx-act { grid-column: 2; grid-row: 2; justify-content: flex-end; margin: -8px -8px -6px 0; }
+  .cal .ev.bill { padding: 0; display: inline-block; }
+}
 
 </style>
 </head>
@@ -7431,7 +7435,7 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/terms/';
-  const APP_VERSION = '1.9.15'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.10.0'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -8102,7 +8106,7 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
     const t = today(), end = W.monthEnd(mk), nxt = W.nextPaycheck(W.addDays(t, 1)), pd = nxt ? nxt.date : null;
     const paid = items.filter(x => x.s.status === 'paid'), skipped = items.filter(x => x.s.status === 'skipped');
     let open = items.filter(x => x.s.status !== 'paid' && x.s.status !== 'skipped');
-    if (pd && pd > end) open = open.concat(applyBillSearch(W.billsShownBetween(W.addDays(end, 1), W.addDays(pd, 6)).map(i => ({ i, s: W.instStatus(i) })).filter(x => x.s.remaining > 0 && x.s.status !== 'skipped' && !open.some(y => y.i.id === x.i.id))));
+    if (pd && pd > end && ui.billFilter !== 'overdue') open = open.concat(applyBillSearch(W.billsShownBetween(W.addDays(end, 1), W.addDays(pd, 6)).map(i => ({ i, s: W.instStatus(i) })).filter(x => x.s.remaining > 0 && x.s.status !== 'skipped' && !open.some(y => y.i.id === x.i.id))));
     const sum = l => l.reduce((a, x) => a + x.s.remaining, 0);
     const sec = (title, l) => l.length ? `<div class="group-h"><span class="t">${title}</span><span class="s"><b>${fmt(sum(l))}</b></span></div><div class="list">${l.map(x => billRow(x.i)).join('')}</div>` : '';
     const before = pd ? open.filter(x => x.i.dueDate < pd) : open, after = pd ? open.filter(x => x.i.dueDate >= pd) : [];
@@ -12645,7 +12649,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     const body = `<div class="seg add-kinds" role="group" aria-label="What to add">${KINDS.map(([k, l]) => `<button type="button" data-kind="${k}" class="${st.kind === k ? 'on' : ''}" aria-pressed="${st.kind === k}">${l}</button>`).join('')}</div>
       <label class="add-amt"><span aria-hidden="true">${esc(w.settings().currencySymbol || '$')}</span><input name="amount" inputmode="none" autocomplete="off" placeholder="0.00" aria-label="Amount" maxlength="12"></label>
       <div class="add-pane"></div><p class="add-res" role="status"></p>
-      <div class="keys" aria-hidden="true">${keys.map(k => `<button type="button" tabindex="-1" data-key="${k}">${k === 'del' ? ic('back') : k}</button>`).join('')}</div>`;
+      <div class="keys" role="group" aria-label="Number pad">${keys.map(k => `<button type="button" tabindex="-1" data-key="${k}"${k === 'del' ? ' aria-label="Delete last digit"' : k === '.' ? ' aria-label="Decimal point"' : ''}>${k === 'del' ? ic('back') : k}</button>`).join('')}</div>`;
     const m = u.modal({
       title: 'Add', cls: 'add-sheet', body, footer: `<button type="button" class="btn ghost" data-add="more">More options</button><button class="btn primary" type="submit">Save purchase</button>`,
       onMount: f => {
@@ -13185,7 +13189,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
   // [route or null, where to point (first visible wins), title, text, pro feature?, prepare the page?]
   const STEPS = [
     [null, [], 'Welcome to Fortress Finance', 'Here\'s a quick tour of everything the app does. You can skip it now and replay it any time from Settings.'],
-    ['dashboard', ['.hd', '[data-hub=home]', '[data-nav=dashboard]'], 'Ahead', 'The top of this page says whether your money lasts, through which date, and the lowest it will get. The list under it is every bill and payday in order, with what each one leaves you. Tap a bill to pay it, pay part or move it. Net worth and your other sections are under "This month" at the bottom; choose them in Settings.'],
+    ['dashboard', ['.hd h1', '[data-hub=home]', '[data-nav=dashboard]'], 'Ahead', 'The top of this page says whether your money lasts, through which date, and the lowest it will get. The list under it is every bill and payday in order, with what each one leaves you. Tap a bill to pay it, pay part or move it. Net worth and your other sections are under "This month" at the bottom; choose them in Settings.'],
     ['dashboard', ['.fab'], 'The + button', 'Add an expense, a bill or extra income from any page. It\'s the quickest way to keep things up to date.'],
     ['bills', ['[data-hub=bills]', '[data-nav=bills]'], 'Bills', 'Add bills once and they repeat: weekly, monthly, yearly or your own schedule. Tap Mark paid when you pay, make partial payments, skip or move a month, and sort or group the list. The tabs at the top switch between the overview, calendar, all bills and subscriptions.'],
     ['bills', ['.bsum .bsum-v', '.bsum'], 'Your month at a glance', 'Late bills are at the top with their own buttons. Paid bills are tucked into one line; tap it to open them. This card, under the list, shows how much is still to pay this month, how much money you have now, and what\'s left after bills. "How this is worked out" shows the math.', null, overview],

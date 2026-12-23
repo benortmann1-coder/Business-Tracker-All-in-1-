@@ -79,8 +79,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failure
   ok(await page.locator('.bill.s-partial, .bill.s-overdue-partial', { hasText: 'Student Loan Payment' }).count() === 1, 'Student Loan Payment partly paid');
   ok((await page.locator('.bill', { hasText: 'Student Loan Payment' }).textContent()).includes('$75.00 left'), 'Student Loan Payment shows $75.00 left ($175 - $100)');
   // add an expense
-  await page.click('.fab'); await page.locator('.menu button', { hasText: 'Add expense' }).click();
-  await page.fill('input[name=amount]', '42.17'); await page.fill('input[name=description]', 'Groceries test'); await page.click('.modal button[type=submit]'); await page.waitForTimeout(200);
+  await page.click('.fab'); await page.locator('.add-sheet [data-kind=purchase]').click();
+  await page.fill('input[name=amount]', '42.17'); await page.fill('input[name=note]', 'Groceries test'); await page.click('.modal button[type=submit]'); await page.waitForTimeout(200);
   // reload (restart) and verify persistence
   await page.waitForTimeout(300);
   await page.reload(); await page.waitForFunction(() => window.__wtReady);

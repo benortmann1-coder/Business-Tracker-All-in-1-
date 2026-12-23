@@ -45,7 +45,7 @@ function serve() {
   const fill = async (name, v) => page.locator('.overlay').last().locator(`[name="${name}"]`).fill(String(v));
   const select = async (name, v) => page.locator('.overlay').last().locator(`[name="${name}"]`).selectOption(String(v));
   const menuClick = async text => { await page.locator('#menu button', { hasText: text }).first().click(); await page.waitForTimeout(120); };
-  const billRow = name => page.locator('#main .bill', { hasText: name }).first();
+  const billRow = name => page.locator('#main .bill, #main .late-card', { hasText: name }).first();
   const lastToast = async () => (await page.locator('.toast').last().textContent().catch(() => '')) || '';
   const download = async fn => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), fn()]); const p = path.join(os.tmpdir(), 'wt-' + Date.now() + '-' + d.suggestedFilename()); await d.saveAs(p); return p; };
 
@@ -395,7 +395,7 @@ function serve() {
   await page.locator('[data-act-change=widgetToggle][data-k=charts]').uncheck(); await go('dashboard');
   ok((await page.locator('#main').textContent()).includes('Cash flow') === false, 'hide dashboard widget');
   await go('settings/theme'); await page.locator('[data-act-change=widgetToggle][data-k=charts]').check();
-  const idx0 = await W(() => { const s = WT.settings().dashboard; return s.order.filter(k => k !== 'available').indexOf('nextcheck'); });
+  const idx0 = await W(() => { const s = WT.settings().dashboard; return s.order.filter(k => !['available', 'overdue', 'upcoming', 'projection'].includes(k)).indexOf('nextcheck'); });
   await page.locator('[data-act=widgetMove][data-k=nextcheck][data-n="-1"]').click(); await page.waitForTimeout(100);
   ok(await W(() => WT.settings().dashboard.order.indexOf('nextcheck')) === idx0 - 1, 'reorder widget moves it up one');
   await go('settings/accounts'); await page.click('[data-act=addAccount]'); await fill('name', 'Credit union'); await fill('bal', '50'); await submit();
@@ -487,7 +487,7 @@ function serve() {
   await mp.goto(url); await mp.waitForFunction(() => window.__wtReady);
   await mp.locator('.bottom-nav [data-nav-btn=bills]').tap(); await mp.waitForTimeout(100);
   ok(await mp.evaluate(() => location.hash) === '#/bills', 'bottom nav');
-  ok(await mp.locator('.bottom-nav button').count() === 5 && await mp.locator('.bottom-nav [data-act=moreMenu]').count() === 0, 'five areas in the bottom nav, no More menu');
+  ok(await mp.locator('.bottom-nav button').count() === 4 && await mp.locator('.fab').isVisible() && await mp.locator('.bottom-nav [data-act=moreMenu]').count() === 0, 'four areas and Add in the bottom nav, no More menu');
   await mp.locator('.bottom-nav [data-hub=wealth]').tap(); await mp.waitForTimeout(100);
   ok(await mp.evaluate(() => location.hash) === '#/progress', 'Wealth opens on Net worth');
   await mp.locator('.hub-tabs [data-nav-go=debts]').tap(); await mp.waitForTimeout(100);
@@ -500,7 +500,7 @@ function serve() {
   ok(await mp.evaluate(() => location.hash) === '#/calendar' && /active/.test(await mp.locator('.bottom-nav [data-hub=bills]').getAttribute('class')), 'Calendar is a Bills tab');
   await mp.locator('.hub-tabs [data-act=billsTab][data-tab=manage]').tap(); await mp.waitForTimeout(100);
   ok(await mp.evaluate(() => location.hash) === '#/bills' && await mp.locator('#main table.ledger').count() >= 1, 'from Calendar, the All bills tab opens the bills list');
-  await mp.locator('.fab').tap(); await mp.locator('#menu button', { hasText: 'Add expense' }).tap(); await mp.waitForTimeout(100);
+  await mp.locator('.fab').tap(); await mp.locator('.add-sheet [data-kind=purchase]').tap(); await mp.waitForTimeout(100);
   ok(await mp.locator('.overlay').count() === 1, 'FAB quick add');
   ok(await mp.evaluate(() => window.onAndroidBack()) === true && await mp.locator('.overlay').count() === 0, 'android back closes modal');
   ok(await mp.evaluate(() => window.onAndroidBack()) === true && await mp.evaluate(() => location.hash) === '#/dashboard', 'android back goes to dashboard');

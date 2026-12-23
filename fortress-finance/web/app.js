@@ -23,7 +23,7 @@
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/terms/';
-  const APP_VERSION = '1.9.15'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.10.0'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -694,7 +694,7 @@
     const t = today(), end = W.monthEnd(mk), nxt = W.nextPaycheck(W.addDays(t, 1)), pd = nxt ? nxt.date : null;
     const paid = items.filter(x => x.s.status === 'paid'), skipped = items.filter(x => x.s.status === 'skipped');
     let open = items.filter(x => x.s.status !== 'paid' && x.s.status !== 'skipped');
-    if (pd && pd > end) open = open.concat(applyBillSearch(W.billsShownBetween(W.addDays(end, 1), W.addDays(pd, 6)).map(i => ({ i, s: W.instStatus(i) })).filter(x => x.s.remaining > 0 && x.s.status !== 'skipped' && !open.some(y => y.i.id === x.i.id))));
+    if (pd && pd > end && ui.billFilter !== 'overdue') open = open.concat(applyBillSearch(W.billsShownBetween(W.addDays(end, 1), W.addDays(pd, 6)).map(i => ({ i, s: W.instStatus(i) })).filter(x => x.s.remaining > 0 && x.s.status !== 'skipped' && !open.some(y => y.i.id === x.i.id))));
     const sum = l => l.reduce((a, x) => a + x.s.remaining, 0);
     const sec = (title, l) => l.length ? `<div class="group-h"><span class="t">${title}</span><span class="s"><b>${fmt(sum(l))}</b></span></div><div class="list">${l.map(x => billRow(x.i)).join('')}</div>` : '';
     const before = pd ? open.filter(x => x.i.dueDate < pd) : open, after = pd ? open.filter(x => x.i.dueDate >= pd) : [];
