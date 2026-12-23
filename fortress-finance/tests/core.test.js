@@ -879,3 +879,18 @@ test('preferred pay day changes nothing outside the Bills screen and Calendar', 
   const a = snap(false), b = snap(true);
   for (const k of ['months', 'between', 'summary', 'overdue', 'projection', 'paychecks', 'reminders', 'status', 'dueDates', 'afterReset']) assert.deepEqual(b[k], a[k], k + ' identical with a preferred pay day');
 });
+
+test('looking ahead: paychecks and the forecast include bills from months not created yet', () => {
+  fresh(true);
+  WT.addIncome({ name: 'Job', netCents: 135000, schedule: 'biweekly', anchor: '2026-11-13' });
+  WT.addTemplate({ name: 'Rent', amountCents: 120000, anchor: '2026-11-01', frequency: 'monthly' });
+  assert.equal(WT.settings().generatedThrough, '2026-12');
+  WT.ensureThrough('2027-04-30');
+  const jan = WT.paychecksBetween('2027-01-15', '2027-01-29').pop();
+  assert.deepEqual(WT.billsForPaycheck(jan.key).map(i => i.dueDate), ['2027-02-01']);
+  const p = WT.projection(90); // through Feb 4, 2027
+  assert.deepEqual(p.events.filter(e => e.kind === 'bill' && !/overdue/.test(e.label)).map(e => e.date), ['2026-12-01', '2027-01-01', '2027-02-01']);
+  // a bill added later is filled in for those months too
+  const t = WT.addTemplate({ name: 'Gym', amountCents: 3000, anchor: '2026-11-20', frequency: 'monthly' });
+  assert.ok(WT.instancesBetween('2027-02-01', '2027-02-28').some(i => i.templateId === t.id));
+});

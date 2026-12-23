@@ -328,7 +328,7 @@
     { const pd = WT.cleanPayByDay(f.payByDay); if (pd) t.payByDay = pd; }
     if (t.versions[0].frequency === 'once') t.endDate = f.anchor;
     save('templates', t);
-    WT.ensureGenerated(maxMonth(addMonthKey(monthOf(todayStr()), 1), monthOf(f.anchor)));
+    WT.ensureGenerated(maxMonth(maxMonth(addMonthKey(monthOf(todayStr()), 1), WT.settings().generatedThrough || ''), monthOf(f.anchor)));
     return t;
   };
   const maxMonth = (a, b) => (a > b ? a : b);
@@ -351,7 +351,8 @@
   // never get two instances for the same billing month.
   WT.ensureGenerated = function (throughMonth) {
     const s = WT.settings();
-    throughMonth = throughMonth || addMonthKey(monthOf(todayStr()), 1);
+    // by default, keep every month that has been generated so far filled in
+    throughMonth = throughMonth || maxMonth(addMonthKey(monthOf(todayStr()), 1), s.generatedThrough || '');
     const to = monthEnd(throughMonth);
     let created = 0;
     const byTplMonth = {};
@@ -370,6 +371,13 @@
     }
     if (!s.generatedThrough || s.generatedThrough < throughMonth) WT.saveSettings({ generatedThrough: throughMonth });
     return created;
+  };
+
+  // Pages that look ahead (paycheck plans, the forecast) need this first, so a month that hasn't been created
+  // yet never looks like a month without bills. The planning functions themselves never write. Stops two years out.
+  WT.ensureThrough = function (date) {
+    const mk = monthOf(date) < addMonthKey(monthOf(todayStr()), 24) ? monthOf(date) : addMonthKey(monthOf(todayStr()), 24);
+    return mk > (WT.settings().generatedThrough || '') ? WT.ensureGenerated(mk) : 0;
   };
 
   // instances that may be rebuilt from the template (no history, no per-month override)

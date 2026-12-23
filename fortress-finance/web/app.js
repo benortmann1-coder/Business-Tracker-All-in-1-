@@ -138,6 +138,8 @@
   function render() {
     readRoute(); applyDisplay();
     const main = $('#main'); if (!main) return;
+    // paychecks show about 100 days ahead, and each one pays bills due up to 46 days after it
+    try { W.ensureThrough(W.addDays(today(), 200)); } catch (e) { console.error(e); }
     $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === ui.route));
     const viewedMonth = ui.route === 'bills' && billsTabOf() === 'upcoming' && upRangeOf() !== 'date' && /^\d{4}-\d{2}$/.test(ui.month || '') ? ui.month : curMonth();
     const monthTint = monthColorSlot(viewedMonth);
