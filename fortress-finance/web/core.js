@@ -726,12 +726,32 @@
   }
   WT.incomeDates = incomeDates;
   WT.expectedNet = inc => inc.kind === 'gross' ? (inc.netCents || inc.grossCents || 0) : (inc.netCents || 0);
+  // Paychecks marked received on a payday that a later schedule change took off the calendar. They still
+  // happened, so they stay, and each one stands in for the payday the new schedule put next to it.
+  const PAY_GAP = { weekly: 3, biweekly: 6, semimonthly: 7, monthly: 14 };
+  function movedDeposits(inc) {
+    return memo('movedDep|' + inc.id, () => {
+      const gone = [], replaced = new Set();
+      const gap = PAY_GAP[inc.schedule] || 6;
+      for (const x of vals('deposits')) {
+        if (x.voided || x.incomeId !== inc.id) continue;
+        const d = x.key.split('|')[1]; if (!d || incomeDates(inc, d, d).length) continue;
+        gone.push(d);
+        const near = incomeDates(inc, addDays(d, -gap), addDays(d, gap)).filter(n => !replaced.has(n) && !depositByKey().has(inc.id + '|' + n))
+          .sort((a, b) => Math.abs(diffDays(d, a)) - Math.abs(diffDays(d, b)))[0];
+        if (near) replaced.add(near);
+      }
+      return { gone, replaced };
+    });
+  }
   WT.paychecksBetween = function (from, to) {
     return memo('pcb|' + from + '|' + to, () => {
       const out = [];
       for (const inc of vals('incomes')) {
         if (inc.deleted) continue;
-        for (const d of incomeDates(inc, from, to)) out.push(WT.paycheck(inc.id + '|' + d));
+        const moved = movedDeposits(inc);
+        for (const d of incomeDates(inc, from, to)) if (!moved.replaced.has(d)) out.push(WT.paycheck(inc.id + '|' + d));
+        for (const d of moved.gone) if (d >= from && d <= to) out.push(WT.paycheck(inc.id + '|' + d));
       }
       return out.filter(Boolean).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
     }).slice();

@@ -894,3 +894,19 @@ test('looking ahead: paychecks and the forecast include bills from months not cr
   const t = WT.addTemplate({ name: 'Gym', amountCents: 3000, anchor: '2026-11-20', frequency: 'monthly' });
   assert.ok(WT.instancesBetween('2027-02-01', '2027-02-28').some(i => i.templateId === t.id));
 });
+
+test('changing the payday keeps paychecks already received', () => {
+  fresh(true);
+  const inc = WT.addIncome({ name: 'Job', netCents: 150000, schedule: 'biweekly', anchor: '2026-10-09' });
+  const received = mk => WT.monthSummary(mk).income.received;
+  for (const d of ['2026-10-09', '2026-10-23', '2026-11-06']) WT.recordDeposit(inc.id + '|' + d, { amountCents: 150000 });
+  assert.equal(received('2026-10'), 300000);
+  WT.updateIncome(inc.id, { anchor: '2026-11-07' }); // paid on Saturdays from now on
+  assert.equal(received('2026-10'), 300000);
+  assert.equal(received('2026-11'), 150000);
+  // the paycheck received on the 6th isn't expected a second time on the 7th; the next ones follow the new schedule
+  assert.deepEqual(WT.paychecksBetween('2026-10-01', '2026-11-30').map(p => p.date), ['2026-10-09', '2026-10-23', '2026-11-06', '2026-11-21']);
+  // changed to monthly: the received ones stay too
+  WT.updateIncome(inc.id, { schedule: 'monthly', day1: 20 });
+  assert.equal(received('2026-10'), 300000);
+});
