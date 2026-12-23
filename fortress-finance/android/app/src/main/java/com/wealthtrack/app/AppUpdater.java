@@ -32,7 +32,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Settings → About → "Check for updates" (only in the Drive/sideload APK; the Google Play build
+ * Settings → About → "Check for updates", and the "new version is available" bar
+ * (only in the Drive/sideload APK; the Google Play build
  * has no updater, because Play updates the app itself and Play doesn't allow
  * REQUEST_INSTALL_PACKAGES for an app like this one).
  *
@@ -57,6 +58,7 @@ final class AppUpdater {
     private static final String[] LEGACY_NAMES = {"Moneyfort.apk", "FortressFinance.apk"};
     private static final long MAX_APK_BYTES = 200L * 1024 * 1024;
     private static final long CHECK_MIN_GAP_MS = 5_000;
+    private static final long QUIET_MIN_GAP_MS = 60_000;
 
     private final MainActivity activity;
     private final WebView webView;
@@ -69,6 +71,7 @@ final class AppUpdater {
     private volatile boolean busy;
     private volatile boolean waitingForPermission;
     private long lastCheckAt;
+    private long lastQuietAt;
 
     AppUpdater(MainActivity activity, WebView webView, GoogleDriveBackup drive) {
         this.activity = activity;
@@ -88,53 +91,7 @@ final class AppUpdater {
                 io.execute(() -> {
                     try {
                         clearCache();
-                        StringBuilder match = new StringBuilder("appProperties has { key='appId' and value='" + activity.getPackageName() + "' }");
-                        for (String n : LEGACY_NAMES) match.append(" or name = '").append(n).append("'");
-                        String q = URLEncoder.encode("(" + match + ") and trashed = false", "UTF-8");
-                        JSONObject res = new JSONObject(GoogleDriveBackup.request("GET", GoogleDriveBackup.API
-                                + "files?spaces=drive&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,size,modifiedTime,appProperties)&q=" + q,
-                                token, null, null));
-                        JSONArray files = res.optJSONArray("files");
-                        JSONObject file = null;
-                        for (int i = 0; files != null && i < files.length(); i++) {
-                            JSONObject f = files.getJSONObject(i);
-                            JSONObject p = f.optJSONObject("appProperties");
-                            if (p != null && "debug".equals(p.optString("buildMode"))) continue; // debug builds can't install over the release app
-                            file = f;
-                            break;
-                        }
-                        if (file == null) {
-                            foundId = null;
-                            emit(new JSONObject().put("op", "check").put("ok", false).put("notFound", true)
-                                    .put("error", "Couldn't find the app's install file in your Google Drive from inside the app."));
-                            return;
-                        }
-                        PackageInfo me = installed();
-                        long myCode = versionCode(me);
-                        JSONObject props = file.optJSONObject("appProperties");
-                        long code = -1;
-                        String name = "";
-                        if (props != null) {
-                            try { code = Long.parseLong(props.optString("versionCode", "-1")); } catch (NumberFormatException ignored) { }
-                            name = props.optString("versionName", "");
-                        }
-                        boolean known = code > 0;
-                        boolean available;
-                        if (known) {
-                            available = code > myCode;
-                        } else {
-                            // Uploaded before CI tagged versions: newer if Drive got it well after this copy was installed.
-                            long modified = parseTime(file.optString("modifiedTime"));
-                            available = modified > me.lastUpdateTime + 10 * 60_000L;
-                        }
-                        foundId = available ? file.getString("id") : null;
-                        foundCode = code;
-                        JSONObject out = new JSONObject().put("op", "check").put("ok", true)
-                                .put("available", available).put("known", known)
-                                .put("version", name).put("current", me.versionName);
-                        long size = file.optLong("size", 0);
-                        if (size > 0) out.put("sizeMb", Math.round(size / 104857.6) / 10.0);
-                        emit(out);
+                        lookUp(token, false);
                     } catch (Exception e) {
                         emitError("check", e);
                     } finally {
@@ -144,6 +101,77 @@ final class AppUpdater {
             }
             public void fail(String error) { busy = false; emitError("check", error); }
         });
+    }
+
+    /**
+     * The check the app makes by itself, for the "new version is available" bar. It uses Drive access the user
+     * already gave (no sign-in screen) and stays silent on any problem. It doesn't set busy, so it can't swallow
+     * a tap on Check or Upgrade, and leaves the cache alone, because Android's installer may be reading from it.
+     */
+    void checkQuiet() {
+        long now = System.currentTimeMillis();
+        if (busy || now - lastQuietAt < QUIET_MIN_GAP_MS) return;
+        lastQuietAt = now;
+        drive.authorize(false, new GoogleDriveBackup.TokenCallback() {
+            public void ok(String token) {
+                io.execute(() -> {
+                    try { lookUp(token, true); } catch (Exception ignored) { /* offline or Drive trouble: next time */ }
+                });
+            }
+            public void fail(String error) { /* not signed in: Settings > About still has the button */ }
+        });
+    }
+
+    /** Finds the newest build in Drive, remembers it for install() and tells the page. Runs on io. */
+    private void lookUp(String token, boolean quiet) throws Exception {
+        StringBuilder match = new StringBuilder("appProperties has { key='appId' and value='" + activity.getPackageName() + "' }");
+        for (String n : LEGACY_NAMES) match.append(" or name = '").append(n).append("'");
+        String q = URLEncoder.encode("(" + match + ") and trashed = false", "UTF-8");
+        JSONObject res = new JSONObject(GoogleDriveBackup.request("GET", GoogleDriveBackup.API
+                + "files?spaces=drive&orderBy=modifiedTime%20desc&pageSize=10&fields=files(id,size,modifiedTime,appProperties)&q=" + q,
+                token, null, null));
+        JSONArray files = res.optJSONArray("files");
+        JSONObject file = null;
+        for (int i = 0; files != null && i < files.length(); i++) {
+            JSONObject f = files.getJSONObject(i);
+            JSONObject p = f.optJSONObject("appProperties");
+            if (p != null && "debug".equals(p.optString("buildMode"))) continue; // debug builds can't install over the release app
+            file = f;
+            break;
+        }
+        if (file == null) {
+            foundId = null;
+            emit(new JSONObject().put("op", "check").put("ok", false).put("notFound", true).put("quiet", quiet)
+                    .put("error", "Couldn't find the app's install file in your Google Drive from inside the app."));
+            return;
+        }
+        PackageInfo me = installed();
+        long myCode = versionCode(me);
+        JSONObject props = file.optJSONObject("appProperties");
+        long code = -1;
+        String name = "";
+        if (props != null) {
+            try { code = Long.parseLong(props.optString("versionCode", "-1")); } catch (NumberFormatException ignored) { }
+            name = props.optString("versionName", "");
+        }
+        boolean known = code > 0;
+        if (quiet && !known) return; // only a guess by date is possible: never announce that unasked
+        boolean available;
+        if (known) {
+            available = code > myCode;
+        } else {
+            // Uploaded before CI tagged versions: newer if Drive got it well after this copy was installed.
+            long modified = parseTime(file.optString("modifiedTime"));
+            available = modified > me.lastUpdateTime + 10 * 60_000L;
+        }
+        foundId = available ? file.getString("id") : null;
+        foundCode = code;
+        JSONObject out = new JSONObject().put("op", "check").put("ok", true)
+                .put("available", available).put("known", known).put("quiet", quiet)
+                .put("version", name).put("current", me.versionName);
+        long size = file.optLong("size", 0);
+        if (size > 0) out.put("sizeMb", Math.round(size / 104857.6) / 10.0);
+        emit(out);
     }
 
     // ---------------------------------------------------------------- install

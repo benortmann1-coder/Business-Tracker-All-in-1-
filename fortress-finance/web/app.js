@@ -23,7 +23,7 @@
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/terms/';
-  const APP_VERSION = '1.10.2'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.10.3'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -152,7 +152,7 @@
     if (hub && hub.tabs.length > 1 && (ui.hubLast || {})[hub.id] !== ui.route) { ui.hubLast = Object.assign({}, ui.hubLast, { [hub.id]: ui.route }); saveUi(); }
     const y = window.scrollY;
     const piFocus = piKeepFocus(); // Personal info: save pending typing first, keep the cursor where it was
-    try { main.innerHTML = demoBar() + (PRO.routeLocked(ui.route) ? proPage(ui.route) : (VIEWS[ui.route] || VIEWS.dashboard)()); }
+    try { main.innerHTML = demoBar() + updSlot() + (PRO.routeLocked(ui.route) ? proPage(ui.route) : (VIEWS[ui.route] || VIEWS.dashboard)()); }
     catch (e) { console.error(e); main.innerHTML = `<div class="card render-error"><h3>This page didn't load</h3><p>Nothing was changed, and your records are still on this phone. Try another page, or go back to Ahead. If it keeps happening, email wealthtrack.help@outlook.com and include this line:</p><p class="tiny muted"><code>${esc(ui.route)}: ${esc(e.message)}</code></p><p><a class="btn sm" href="#/dashboard">Go to Ahead</a></p></div>`; }
     decorate(main); paintBars();
     if (!render.obs && typeof MutationObserver === 'function') { render.obs = new MutationObserver(() => { clearTimeout(render.obsT); render.obsT = setTimeout(() => decorate(main), 0); }); render.obs.observe(main, { childList: true, subtree: true }); }
@@ -3198,17 +3198,29 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     st: { status: 'idle' }, // idle | checking | none | available | downloading | permission | error
     supported: () => !!(Bridge && Bridge.updaterSupported && Bridge.updaterSupported()),
     playManaged: () => !!(Bridge && Bridge.proEnforced && Bridge.proEnforced() && !UPD.supported()),
-    set(p) { UPD.st = Object.assign({}, UPD.st, p); if (ui.route === 'settings' && ui.setSec === 'about') refresh(); },
+    set(p) { UPD.st = Object.assign({}, UPD.st, p); if (ui.route === 'settings' && ui.setSec === 'about') refresh(); else UPD.paintBar(); },
+    // The check nobody asked for: on opening the app, and on coming back to it. It never opens Google sign-in
+    // and never reports a problem; the only thing it can do is show the "new version" bar.
+    auto() {
+      if (!UPD.supported() || !Bridge.updateCheckQuiet || Date.now() - (UPD.autoAt || 0) < 30 * 60 * 1000) return;
+      if (['checking', 'downloading', 'permission'].includes(UPD.st.status)) return;
+      UPD.autoAt = Date.now(); try { Bridge.updateCheckQuiet(); } catch (e) { console.warn('update check failed', e); }
+    },
+    // "Later" hides the bar for that version until tomorrow; a newer version shows at once
+    snoozed() { try { return localStorage.getItem('wt.updLater') === UPD.st.version + '|' + today(); } catch (e) { return false; } },
+    later() { try { localStorage.setItem('wt.updLater', UPD.st.version + '|' + today()); } catch (e) { /* storage blocked */ } UPD.paintBar(); },
+    paintBar() { const el = $('#updSlot'); if (el) el.innerHTML = updBar(); },
     check() { if (!UPD.supported() || UPD.st.status === 'checking' || UPD.st.status === 'downloading') return; UPD.set({ status: 'checking', error: '' }); try { Bridge.updateCheck(); } catch (e) { UPD.set({ status: 'error', error: e.message || String(e) }); } },
-    install() { if (!UPD.supported() || UPD.st.status === 'downloading') return; UPD.set({ status: 'downloading', pct: 0, error: '' }); try { Bridge.updateInstall(); } catch (e) { UPD.set({ status: 'error', error: e.message || String(e) }); } },
+    install() { if (!UPD.supported() || UPD.st.status === 'downloading') return; UPD.set({ status: 'downloading', pct: 0, error: '', installing: true }); try { Bridge.updateInstall(); } catch (e) { UPD.set({ status: 'error', error: e.message || String(e) }); } },
     onEvent(d) {
       if (!d || typeof d !== 'object') return;
       if (d.op === 'check') {
-        if (d.ok) UPD.set(d.available ? { status: 'available', version: String(d.version || '').slice(0, 20), known: !!d.known, sizeMb: Number(d.sizeMb) || 0 } : { status: 'none', checkedAt: Date.now() });
+        if (d.quiet && (!d.ok || ['checking', 'downloading', 'permission'].includes(UPD.st.status))) return;
+        if (d.ok) UPD.set(d.available ? { status: 'available', installing: false, version: String(d.version || '').slice(0, 20), known: !!d.known, sizeMb: Number(d.sizeMb) || 0 } : { status: 'none', checkedAt: Date.now() });
         else if (d.error === 'cancelled') UPD.set({ status: 'idle' });
-        else UPD.set({ status: 'error', notFound: !!d.notFound, error: String(d.error || 'Couldn\'t check for updates').slice(0, 300) });
+        else UPD.set({ status: 'error', installing: false, notFound: !!d.notFound, error: String(d.error || 'Couldn\'t check for updates').slice(0, 300) });
       } else if (d.op === 'progress') {
-        if (UPD.st.status === 'downloading') UPD.set({ pct: Math.max(0, Math.min(100, Number(d.pct) || 0)) });
+        if (['downloading', 'permission'].includes(UPD.st.status)) UPD.set({ status: 'downloading', pct: Math.max(0, Math.min(100, Number(d.pct) || 0)) });
       } else if (d.op === 'install') {
         if (d.ok) { UPD.set({ status: 'available', pct: 0 }); toast('Tap Update on the next screen. Your data stays as it is.'); }
         else if (d.needsPermission) { UPD.set({ status: 'permission' }); toast('Turn on "Allow from this source" for Fortress Finance, then come back.'); }
@@ -3218,6 +3230,17 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     },
   };
   window.addEventListener('appupdate', e => UPD.onEvent(e.detail));
+  // "A new version is available", at the top of every page. Settings > About has its own row for it.
+  const updSlot = () => ui.route === 'settings' && ui.setSec === 'about' ? '' : `<div id="updSlot" role="status">${updBar()}</div>`;
+  function updBar() {
+    const st = UPD.st; const install = label => `<button class="btn sm primary" data-act="updInstall">${label}</button>`;
+    const bar = (title, text, btns) => `<div class="upd-bar">${ic('download')}<div class="grow"><b>${title}</b><span>${text}</span></div>${btns ? `<div class="upd-btns">${btns}</div>` : ''}</div>`;
+    if (st.status === 'downloading') return bar('Downloading the update' + (st.pct ? ' · ' + st.pct + '%' : '…'), 'Keep the app open. Android asks you to confirm when it\'s ready.', '');
+    if (st.status === 'permission') return bar('Android needs your OK once', 'Turn on "Allow from this source" for Fortress Finance, then come back here.', install('Try again'));
+    if (st.status === 'error' && st.installing) return bar('The update didn\'t install', esc(st.error), install('Try again'));
+    if (st.status !== 'available' || UPD.snoozed()) return '';
+    return bar('A new version is available', `${st.version ? 'Upgrade to ' + esc(st.version) : 'Upgrade'}${st.sizeMb ? ' (' + st.sizeMb + ' MB)' : ''}. Your data stays as it is.`, `<button class="btn sm ghost" data-act="updLater">Later</button>${install('Upgrade')}`);
+  }
   function updRow(srow) {
     if (UPD.playManaged()) return srow('App updates', 'Google Play keeps Fortress Finance up to date.', '');
     if (!UPD.supported()) return '';
@@ -3235,7 +3258,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     return srow('App updates', 'Looks for a newer Fortress Finance in your Google Drive and installs it. Your data stays.', checkBtn('Check for updates', true));
   }
   window.addEventListener('online', () => GD.retrySoon());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') GD.retrySoon(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { GD.retrySoon(); if (W.D) UPD.auto(); } });
   function gdRow(srow) {
     if (!GD.supported()) return srow('Google Drive backup', 'Sign in with Google to back up automatically. Available in the Android app.', '<span class="faint small">Android app only</span>');
     const st = GD.state();
@@ -3417,7 +3440,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     proUpgrade: d => proDialog(d.f), proRestore: () => proRestore(), backup: () => backup(),
     gdSignIn: () => { if (!GD.supported()) return; toast('Opening Google sign-in…'); Bridge.googleSignIn(); },
     gdBackup: () => GD.backup(true),
-    updCheck: () => UPD.check(), updInstall: () => UPD.install(),
+    updCheck: () => UPD.check(), updInstall: () => UPD.install(), updLater: () => UPD.later(),
     gdRestore: () => { if (!GD.supported()) return; toast('Getting your backup from Google Drive…'); Bridge.googleRestore(); },
     gdOff: async () => { if (await confirmBox('Turn off Google Drive backup?', 'New changes stop being backed up. The backup already in your Drive stays there. To remove Fortress Finance\'s access completely, go to myaccount.google.com/permissions.', 'Turn off', true)) { W.saveSettings({ gdrive: { on: false, email: '' } }); GD.setState({ needsSignIn: false, err: '', offline: false }); toast('Google Drive backup is off'); refresh(); } },
     theme: d => { if (!['system', 'light', 'blue', 'dark', 'seasonal', 'random'].includes(d.v)) return; W.saveSettings({ theme: d.v }); applyTheme(); refresh(); },
@@ -4204,7 +4227,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       if (W.settings().monthColors === 'random' && !['seasonal', 'random'].includes(W.settings().theme)) W.saveSettings({ theme: 'random', monthColors: null });
       applyTheme(); shell(); bindGlobal(); billDrag(); render(); scheduleReminders(); addressAutocomplete(); piAutosave();
       try { if (localStorage.getItem(ACC.key('wt.wiped'))) { localStorage.removeItem(ACC.key('wt.wiped')); toast('Fortress Finance data was erased after 10 wrong PINs.' + (GD.supported() ? ' If you have a Google Drive backup, restore it in Settings.' : ''), { error: true }); } } catch (e) { /* storage blocked */ }
-      acceptTerms().then(onboarding).then(() => { if (!DEMO.on && window.WTSetupUI && WTSetupUI.maybeStart()) return; /* the tour follows the wizard when it closes */ if (window.WTTour) setTimeout(() => WTTour.maybeStart(), 400); }).catch(err => { console.error(err); toast(err.message || String(err), { error: true }); });
+      acceptTerms().then(r => { UPD.auto(); return r; }).then(onboarding).then(() => { if (!DEMO.on && window.WTSetupUI && WTSetupUI.maybeStart()) return; /* the tour follows the wizard when it closes */ if (window.WTTour) setTimeout(() => WTTour.maybeStart(), 400); }).catch(err => { console.error(err); toast(err.message || String(err), { error: true }); });
       // lock again after 2 minutes away (reload drops the decrypted data from memory)
       let hiddenAt = 0;
       document.addEventListener('click', e => { if (e.target.closest('input[type=file], label')) { const l = e.target.closest('label'); if (!l || l.querySelector('input[type=file]')) AUTH.external = Date.now(); } }, true);

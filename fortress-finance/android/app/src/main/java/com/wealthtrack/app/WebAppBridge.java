@@ -338,6 +338,13 @@ public class WebAppBridge {
         activity.updater.check();
     }
 
+    /** The app's own check on opening: never shows Google sign-in, never reports an error. */
+    @JavascriptInterface
+    public void updateCheckQuiet() {
+        if (!activity.isTrustedPage() || activity.updater == null) return;
+        activity.updater.checkQuiet();
+    }
+
     @JavascriptInterface
     public void updateInstall() {
         if (!activity.isTrustedPage() || activity.updater == null) return;
