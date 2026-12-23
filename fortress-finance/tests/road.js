@@ -67,12 +67,17 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fa
 
   // ---------------- Add sheet
   const open = async k => { await page.click('.fab'); await page.click(`.add-sheet [data-kind=${k}]`); };
-  const key = async s => { for (const c of s) await page.click(`.add-sheet .keys [data-key="${c}"]`); };
+  const key = async s => { await page.tap('.add-amt'); await page.keyboard.type(s); }; // tap the amount, then type as the phone's keyboard does
   const save = async () => { await page.click('.add-sheet [type=submit]'); await page.waitForTimeout(250); };
-  await open('purchase'); await key('12.349');
-  ok(await page.inputValue('.add-sheet [name=amount]') === '12.34', 'number pad stops at cents');
-  await page.fill('.add-sheet [name=note]', 'Pad test'); await save();
-  ok(await page.evaluate(() => Object.values(WT.D.expenses).filter(e => e.description === 'Pad test' && e.amountCents === 1234 && e.date === '2026-12-23').length) === 1, 'purchase saved');
+  await open('purchase'); await key('12.34');
+  ok(await page.inputValue('.add-sheet [name=amount]') === '12.34', 'tapping the amount and typing fills it in');
+  ok(await page.evaluate(() => [...document.querySelectorAll('.add-sheet input')].every(i => i.inputMode !== 'none')), "the phone's keyboard opens in every field");
+  // with the keyboard open the page is about half as tall: the amount and Save both stay on screen
+  await page.setViewportSize({ width: 390, height: 420 }); await page.waitForTimeout(150); await page.locator('.add-amt').scrollIntoViewIfNeeded();
+  ok(await page.evaluate(() => { const a = document.querySelector('.add-amt').getBoundingClientRect(), s = document.querySelector('.add-sheet [type=submit]').getBoundingClientRect(), h = document.querySelector('.add-sheet .modal-h').getBoundingClientRect(); return a.top >= h.bottom - 1 && a.bottom <= s.top && s.bottom <= innerHeight; }), 'keyboard open: amount and Save are visible');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.fill('.add-sheet [name=note]', 'Sheet test'); await save();
+  ok(await page.evaluate(() => Object.values(WT.D.expenses).filter(e => e.description === 'Sheet test' && e.amountCents === 1234 && e.date === '2026-12-23').length) === 1, 'purchase saved');
   await open('bill'); await key('80'); await save();
   ok(await page.locator('.add-sheet').count() === 1, 'a bill without a name is not saved');
   await page.fill('.add-sheet [name=name]', 'Sheet bill'); await page.fill('.add-sheet [name=date]', '2027-01-20'); await save();

@@ -1952,8 +1952,6 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
 .add-cats { flex-wrap: nowrap; overflow-x: auto; margin: 6px -18px 12px; padding: 2px 18px; scrollbar-width: none; } .add-cats::-webkit-scrollbar { display: none; } .add-cats .chip { flex: none; }
 .add-sheet .form-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .add-sheet .form-grid .field { min-width: 0; }
 .add-res { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; background: var(--brand-soft); border-radius: 12px; padding: 11px 12px; margin: 12px 0 0; font-size: 15px; } .add-res:empty { display: none; } .add-res > span { flex: 1 1 140px; } .add-res small { color: var(--ink-2); font-size: 14px; } .add-res.bad { background: var(--over-soft); } .add-res.bad b { color: var(--over); }
-.keys { display: none; grid-template-columns: repeat(3, 1fr); margin-top: 8px; } .keys button { min-height: 48px; border: 0; background: none; border-radius: 12px; font-size: 24px; font-weight: 600; cursor: pointer; display: grid; place-items: center; } .keys button:active { background: var(--sunken); } .keys svg { width: 24px; height: 24px; }
-@media (pointer: coarse), (max-width: 640px) { .keys { display: grid; } }
 .add-sheet .modal-f .btn { min-height: 50px; justify-content: center; } .add-sheet .modal-f .btn.primary { flex: 1; font-size: 16px; font-weight: 700; }
 /* Bills: the month sits beside the title, and the total for the chosen filter is one line */
 .bills-top { gap: 10px; } .bills-top .month-sel { margin-left: auto; margin-right: 4px; } .bills-top .month-sel .m-label { min-width: 104px; font-size: 14px; }
@@ -7435,7 +7433,7 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/terms/';
-  const APP_VERSION = '1.10.0'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.10.1'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -12645,11 +12643,9 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       income: () => `<div class="form-grid">${u.field('Kind', `<select class="input" name="type">${['bonus', 'overtime', 'side job', 'refund', 'gift', 'other'].map(x => u.opt(x, x[0].toUpperCase() + x.slice(1))).join('')}</select>`)}${dt()}${u.field('Into', `<select class="input" name="source">${accOpts(w.defaultAccountId())}</select>`)}${u.field('Note', '<input class="input" name="note" maxlength="120">')}</div><p class="tiny muted">For one-time money. A regular job goes in as a paycheck: <button type="button" class="link" data-add="job">add a job</button>.</p>`,
       transfer: () => accs.length < 2 ? '<p class="muted">You need two accounts to move money between them. Add one in Settings, under Accounts.</p>' : `<div class="form-grid">${u.field('From', `<select class="input" name="from">${accOpts(w.defaultAccountId())}</select>`)}${u.field('To', `<select class="input" name="to">${accOpts((accs.find(a => a.type === 'savings') || accs.find(a => a.id !== w.defaultAccountId())).id)}</select>`)}${dt()}${u.field('Note', '<input class="input" name="note" maxlength="120">')}</div>`,
     };
-    const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
     const body = `<div class="seg add-kinds" role="group" aria-label="What to add">${KINDS.map(([k, l]) => `<button type="button" data-kind="${k}" class="${st.kind === k ? 'on' : ''}" aria-pressed="${st.kind === k}">${l}</button>`).join('')}</div>
-      <label class="add-amt"><span aria-hidden="true">${esc(w.settings().currencySymbol || '$')}</span><input name="amount" inputmode="none" autocomplete="off" placeholder="0.00" aria-label="Amount" maxlength="12"></label>
-      <div class="add-pane"></div><p class="add-res" role="status"></p>
-      <div class="keys" role="group" aria-label="Number pad">${keys.map(k => `<button type="button" tabindex="-1" data-key="${k}"${k === 'del' ? ' aria-label="Delete last digit"' : k === '.' ? ' aria-label="Decimal point"' : ''}>${k === 'del' ? ic('back') : k}</button>`).join('')}</div>`;
+      <label class="add-amt"><span aria-hidden="true">${esc(w.settings().currencySymbol || '$')}</span><input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Amount" maxlength="12"></label>
+      <div class="add-pane"></div><p class="add-res" role="status"></p>`;
     const m = u.modal({
       title: 'Add', cls: 'add-sheet', body, footer: `<button type="button" class="btn ghost" data-add="more">More options</button><button class="btn primary" type="submit">Save purchase</button>`,
       onMount: f => {
@@ -12681,14 +12677,9 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
         };
         f.addEventListener('input', result); f.addEventListener('change', e => { if (e.target.name === 'category') $$('[data-cat]', f).forEach(b => { const on = b.dataset.cat === e.target.value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); result(); });
         f.addEventListener('click', e => {
-          const k = e.target.closest('[data-key]'), kd = e.target.closest('[data-kind]'), c = e.target.closest('[data-cat]'), a = e.target.closest('[data-add]');
+          const kd = e.target.closest('[data-kind]'), c = e.target.closest('[data-cat]'), a = e.target.closest('[data-add]');
           if (kd) show(kd.dataset.kind);
           if (c) { f.elements.category.value = c.dataset.cat; f.elements.category.dispatchEvent(new Event('change', { bubbles: true })); }
-          if (k) {
-            let v = amt.value.replace(/[^\d.]/g, ''); const key = k.dataset.key;
-            if (key === 'del') v = v.slice(0, -1); else if (key === '.') v = v.includes('.') ? v : (v || '0') + '.'; else if (!/\.\d\d$/.test(v) && v.length < 10) v = v === '0' ? key : v + key;
-            amt.value = v; result();
-          }
           if (a) {
             const cents = w.parseMoney(amt.value) || null, el = f.elements;
             if (a.dataset.add === 'paybill') { m.close(); u.pay(a.dataset.id); }

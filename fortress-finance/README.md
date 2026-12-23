@@ -16,7 +16,7 @@ Each install keeps its own data. The Android app, Chrome on your laptop and Safa
 
 - **Ahead (home).** Says whether your money lasts, through which date, and the lowest it will get in the next 7 weeks, with the balance drawn day by day. Under it is "the road": every late bill, bill and payday in order, with what each one leaves. If the checking balance isn't known it asks for it instead of guessing. Month totals, the current paycheck, charts, budgets, goals and net worth are in the collapsed "This month" section; show, hide and reorder them in Settings.
 - **Forecast (Budget).** The same 7 weeks, with what-ifs: spend money, pay extra on a debt, or move a bill. Trying one changes nothing until you tap its button.
-- **Add (+).** One sheet for a purchase, bill, income or transfer, with a number pad and what it does to your lowest point.
+- **Add (+).** One sheet for a purchase, bill, income or transfer, which shows what it does to your lowest point.
 - **Bills.**
   - Recurring bills: weekly, every 2 weeks, monthly, quarterly, yearly, custom (every N days/weeks/months/years) or one time.
   - Each month gets its own copy of each bill, with its own paid/unpaid status.

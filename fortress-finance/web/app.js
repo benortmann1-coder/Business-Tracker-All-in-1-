@@ -23,7 +23,7 @@
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/terms/';
-  const APP_VERSION = '1.10.0'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.10.1'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {

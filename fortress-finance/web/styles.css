@@ -1942,8 +1942,6 @@ button.s-b { cursor: pointer; } button.s-b:hover { background: var(--hover); }
 .add-cats { flex-wrap: nowrap; overflow-x: auto; margin: 6px -18px 12px; padding: 2px 18px; scrollbar-width: none; } .add-cats::-webkit-scrollbar { display: none; } .add-cats .chip { flex: none; }
 .add-sheet .form-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .add-sheet .form-grid .field { min-width: 0; }
 .add-res { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; background: var(--brand-soft); border-radius: 12px; padding: 11px 12px; margin: 12px 0 0; font-size: 15px; } .add-res:empty { display: none; } .add-res > span { flex: 1 1 140px; } .add-res small { color: var(--ink-2); font-size: 14px; } .add-res.bad { background: var(--over-soft); } .add-res.bad b { color: var(--over); }
-.keys { display: none; grid-template-columns: repeat(3, 1fr); margin-top: 8px; } .keys button { min-height: 48px; border: 0; background: none; border-radius: 12px; font-size: 24px; font-weight: 600; cursor: pointer; display: grid; place-items: center; } .keys button:active { background: var(--sunken); } .keys svg { width: 24px; height: 24px; }
-@media (pointer: coarse), (max-width: 640px) { .keys { display: grid; } }
 .add-sheet .modal-f .btn { min-height: 50px; justify-content: center; } .add-sheet .modal-f .btn.primary { flex: 1; font-size: 16px; font-weight: 700; }
 /* Bills: the month sits beside the title, and the total for the chosen filter is one line */
 .bills-top { gap: 10px; } .bills-top .month-sel { margin-left: auto; margin-right: 4px; } .bills-top .month-sel .m-label { min-width: 104px; font-size: 14px; }
