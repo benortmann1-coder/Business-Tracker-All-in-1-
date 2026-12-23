@@ -1134,16 +1134,16 @@
     const ev = [];
     for (const pc of WT.paychecksBetween(addDays(today, 1), end)) {
       if (pc.received) continue;
-      ev.push({ date: pc.date, amountCents: pc.amountCents, label: 'Paycheck — ' + pc.income.name, kind: 'income' });
-      if (WT.settings().projectionIncludesSetAsides) for (const sa of WT.settings().setAsides || []) if (sa.amountCents > 0) ev.push({ date: pc.date, amountCents: -sa.amountCents, label: sa.name, kind: 'setaside' });
+      ev.push({ date: pc.date, amountCents: pc.amountCents, label: 'Paycheck — ' + pc.income.name, kind: 'income', key: pc.key, name: pc.income.name });
+      if (WT.settings().projectionIncludesSetAsides) for (const sa of WT.settings().setAsides || []) if (sa.amountCents > 0) ev.push({ date: pc.date, amountCents: -sa.amountCents, label: sa.name, kind: 'setaside', key: pc.key });
     }
-    for (const pc of WT.paychecksBetween(today, today)) if (!pc.received) ev.push({ date: today, amountCents: pc.amountCents, label: 'Paycheck — ' + pc.income.name + ' (not marked received)', kind: 'income' });
+    for (const pc of WT.paychecksBetween(today, today)) if (!pc.received) ev.push({ date: today, amountCents: pc.amountCents, label: 'Paycheck — ' + pc.income.name + ' (not marked received)', kind: 'income', key: pc.key, name: pc.income.name });
     // bills charged to a credit card don't come out of cash (same rule for overdue and upcoming)
-    for (const x of WT.overdue(today)) { if (x.i.accountId && x.i.accountId.startsWith('debt:')) continue; ev.push({ date: today, amountCents: -x.s.remaining, label: x.i.name + ' (overdue)', kind: 'bill' }); }
+    for (const x of WT.overdue(today)) { if (x.i.accountId && x.i.accountId.startsWith('debt:')) continue; ev.push({ date: today, amountCents: -x.s.remaining, label: x.i.name + ' (overdue)', kind: 'bill', id: x.i.id, name: x.i.name, late: true }); }
     for (const i of WT.instancesBetween(today, end)) {
       if (i.skipped) continue; const s = WT.instStatus(i, today); if (s.remaining <= 0) continue;
       if (i.accountId && i.accountId.startsWith('debt:')) continue;
-      ev.push({ date: i.dueDate, amountCents: -s.remaining, label: i.name, kind: 'bill' });
+      ev.push({ date: i.dueDate, amountCents: -s.remaining, label: i.name, kind: 'bill', id: i.id, name: i.name });
     }
     ev.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (b.amountCents - a.amountCents));
     let bal = start; const series = []; let low = { date: today, balance: start };

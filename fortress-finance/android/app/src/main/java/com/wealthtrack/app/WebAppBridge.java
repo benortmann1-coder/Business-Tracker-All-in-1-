@@ -237,6 +237,13 @@ public class WebAppBridge {
         activity.applySystemBars(android.graphics.Color.parseColor(hex), dark);
     }
 
+    /** Color behind the status bar for a page with its own header; "" puts the theme's color back. */
+    @JavascriptInterface
+    public void setStatusBar(String hex, boolean lightIcons) {
+        if (!activity.isTrustedPage() || hex == null || !hex.matches("^(#[0-9a-fA-F]{6})?$")) return;
+        activity.applyStatusBar(hex.isEmpty() ? null : android.graphics.Color.parseColor(hex), lightIcons);
+    }
+
     @JavascriptInterface
     public boolean googleDriveSupported() { return true; }
 

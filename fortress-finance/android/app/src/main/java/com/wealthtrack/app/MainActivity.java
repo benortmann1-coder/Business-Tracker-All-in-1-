@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
@@ -64,6 +65,8 @@ public class MainActivity extends Activity {
     /** Host of the page currently shown; the JS bridge only answers when this is the bundled app. */
     private volatile String currentHost = null;
     private FrameLayout rootView;
+    /** Strip behind the status bar, so a page's header color can continue up to the top edge. */
+    private View statusStrip;
     private ValueCallback<Uri[]> filePathCallback;
     private Uri cameraOutputUri;
     private File cameraOutputFile;
@@ -75,6 +78,17 @@ public class MainActivity extends Activity {
             WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
             c.setAppearanceLightStatusBars(!dark);
             c.setAppearanceLightNavigationBars(!dark);
+        });
+    }
+
+    /** Color only the area behind the status bar (null puts the theme's color back). */
+    void applyStatusBar(Integer color, boolean lightIcons) {
+        runOnUiThread(() -> {
+            if (statusStrip == null) return;
+            statusStrip.setBackgroundColor(color == null ? android.graphics.Color.TRANSPARENT : color);
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            // with no color of its own the icons follow the navigation bar, which has the theme's setting
+            c.setAppearanceLightStatusBars(color == null ? c.isAppearanceLightNavigationBars() : !lightIcons);
         });
     }
 
@@ -92,11 +106,17 @@ public class MainActivity extends Activity {
         rootView = root;
         root.setBackgroundColor(getResources().getColor(R.color.bg, getTheme()));
         root.addView(webView);
+        root.setClipToPadding(false);
+        statusStrip = new View(this);
+        root.addView(statusStrip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            FrameLayout.LayoutParams strip = (FrameLayout.LayoutParams) statusStrip.getLayoutParams();
+            strip.height = bars.top; strip.topMargin = -bars.top;
+            statusStrip.setLayoutParams(strip);
             return WindowInsetsCompat.CONSUMED;
         });
         // Android 13+ back gesture (required behaviour when targeting Android 16): same handling as onBackPressed
