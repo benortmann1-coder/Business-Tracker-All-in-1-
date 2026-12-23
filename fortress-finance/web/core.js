@@ -328,7 +328,7 @@
     { const pd = WT.cleanPayByDay(f.payByDay); if (pd) t.payByDay = pd; }
     if (t.versions[0].frequency === 'once') t.endDate = f.anchor;
     save('templates', t);
-    WT.ensureGenerated(maxMonth(addMonthKey(monthOf(todayStr()), 1), monthOf(f.anchor)));
+    WT.ensureGenerated(maxMonth(maxMonth(addMonthKey(monthOf(todayStr()), 1), WT.settings().generatedThrough || ''), monthOf(f.anchor)));
     return t;
   };
   const maxMonth = (a, b) => (a > b ? a : b);
@@ -351,7 +351,8 @@
   // never get two instances for the same billing month.
   WT.ensureGenerated = function (throughMonth) {
     const s = WT.settings();
-    throughMonth = throughMonth || addMonthKey(monthOf(todayStr()), 1);
+    // by default, keep every month that has been generated so far filled in
+    throughMonth = throughMonth || maxMonth(addMonthKey(monthOf(todayStr()), 1), s.generatedThrough || '');
     const to = monthEnd(throughMonth);
     let created = 0;
     const byTplMonth = {};
@@ -372,11 +373,19 @@
     return created;
   };
 
+  // Pages that look ahead (paycheck plans, the forecast) need this first, so a month that hasn't been created
+  // yet never looks like a month without bills. The planning functions themselves never write. Stops two years out.
+  WT.ensureThrough = function (date) {
+    const mk = monthOf(date) < addMonthKey(monthOf(todayStr()), 24) ? monthOf(date) : addMonthKey(monthOf(todayStr()), 24);
+    return mk > (WT.settings().generatedThrough || '') ? WT.ensureGenerated(mk) : 0;
+  };
+
   // instances that may be rebuilt from the template (no history, no per-month override)
   function replaceable(i) { return !hasPayments(i.id) && !i.skipped && !(i.custom && (i.custom.amount || i.custom.due || i.custom.note)) && !i.paycheckKey; }
 
   // changes: {name, category, method, accountId, notes, debtId, payFrom, subscription, amountCents, frequency, interval, unit, anchor}
-  // scope: {mode:'this', instanceId} | {mode:'future', fromMonth}
+  // scope: {mode:'this', instanceId} | {mode:'future', fromMonth, fromDate}
+  //   fromDate = the due date being edited; unpaid bills due before it stay when the due date changes
   WT.updateTemplate = function (id, ch, scope) {
     const t = WT.D.templates[id]; if (!t) throw new Error('No bill');
     scope = scope || { mode: 'future', fromMonth: monthOf(todayStr()) };
@@ -413,14 +422,19 @@
     save('templates', t);
     // reconcile instances from `from` onward
     let changed = 0;
+    const lastMonth = maxMonth(maxMonth(WT.settings().generatedThrough || '', monthOf(todayStr())), scope.fromMonth);
+    const willExist = new Set(templateOccurrences(t, from, monthEnd(lastMonth)).map(o => o.date));
+    const datesChanged = ['frequency', 'interval', 'unit', 'anchor'].some(k => String(sched[k]) !== String(cur[k])) || sched.eom !== !!cur.eom;
+    // an unpaid bill the schedule no longer lands on is only dropped if this edit is what moved it
+    const keepAsIs = i => !willExist.has(i.periodKey) && (!datesChanged || (scope.fromDate && i.periodKey < scope.fromDate));
     for (const i of vals('instances').filter(x => x.templateId === id && x.periodKey >= from)) {
-      if (replaceable(i)) { del('instances', i.id); changed++; continue; }
+      if (replaceable(i) && !keepAsIs(i)) { del('instances', i.id); changed++; continue; }
       // kept (has history or overrides): refresh descriptive fields only when unpaid
       if (instPaid(i.id) < i.amountCents) {
         i.name = t.name; i.category = t.category; i.debtId = t.debtId;
         if (!i.custom.amount && !hasPayments(i.id)) i.amountCents = sched.amountCents;
         // kept only because it was skipped or moved to another paycheck: follow the new due date too
-        if (!hasPayments(i.id) && !i.custom.due && monthlyish(sched)) {
+        if (!hasPayments(i.id) && !i.custom.due && monthlyish(sched) && !keepAsIs(i)) {
           const occ = templateOccurrences(t, monthStart(i.periodMonth), monthEnd(i.periodMonth))[0];
           if (occ) i.dueDate = occ.date;
         }
@@ -718,12 +732,32 @@
   }
   WT.incomeDates = incomeDates;
   WT.expectedNet = inc => inc.kind === 'gross' ? (inc.netCents || inc.grossCents || 0) : (inc.netCents || 0);
+  // Paychecks marked received on a payday that a later schedule change took off the calendar. They still
+  // happened, so they stay, and each one stands in for the payday the new schedule put next to it.
+  const PAY_GAP = { weekly: 3, biweekly: 6, semimonthly: 7, monthly: 14 };
+  function movedDeposits(inc) {
+    return memo('movedDep|' + inc.id, () => {
+      const gone = [], replaced = new Set();
+      const gap = PAY_GAP[inc.schedule] || 6;
+      for (const x of vals('deposits')) {
+        if (x.voided || x.incomeId !== inc.id) continue;
+        const d = x.key.split('|')[1]; if (!d || incomeDates(inc, d, d).length) continue;
+        gone.push(d);
+        const near = incomeDates(inc, addDays(d, -gap), addDays(d, gap)).filter(n => !replaced.has(n) && !depositByKey().has(inc.id + '|' + n))
+          .sort((a, b) => Math.abs(diffDays(d, a)) - Math.abs(diffDays(d, b)))[0];
+        if (near) replaced.add(near);
+      }
+      return { gone, replaced };
+    });
+  }
   WT.paychecksBetween = function (from, to) {
     return memo('pcb|' + from + '|' + to, () => {
       const out = [];
       for (const inc of vals('incomes')) {
         if (inc.deleted) continue;
-        for (const d of incomeDates(inc, from, to)) out.push(WT.paycheck(inc.id + '|' + d));
+        const moved = movedDeposits(inc);
+        for (const d of incomeDates(inc, from, to)) if (!moved.replaced.has(d)) out.push(WT.paycheck(inc.id + '|' + d));
+        for (const d of moved.gone) if (d >= from && d <= to) out.push(WT.paycheck(inc.id + '|' + d));
       }
       return out.filter(Boolean).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
     }).slice();
@@ -1100,16 +1134,16 @@
     const ev = [];
     for (const pc of WT.paychecksBetween(addDays(today, 1), end)) {
       if (pc.received) continue;
-      ev.push({ date: pc.date, amountCents: pc.amountCents, label: 'Paycheck — ' + pc.income.name, kind: 'income' });
-      if (WT.settings().projectionIncludesSetAsides) for (const sa of WT.settings().setAsides || []) if (sa.amountCents > 0) ev.push({ date: pc.date, amountCents: -sa.amountCents, label: sa.name, kind: 'setaside' });
+      ev.push({ date: pc.date, amountCents: pc.amountCents, label: 'Paycheck — ' + pc.income.name, kind: 'income', key: pc.key, name: pc.income.name });
+      if (WT.settings().projectionIncludesSetAsides) for (const sa of WT.settings().setAsides || []) if (sa.amountCents > 0) ev.push({ date: pc.date, amountCents: -sa.amountCents, label: sa.name, kind: 'setaside', key: pc.key });
     }
-    for (const pc of WT.paychecksBetween(today, today)) if (!pc.received) ev.push({ date: today, amountCents: pc.amountCents, label: 'Paycheck — ' + pc.income.name + ' (not marked received)', kind: 'income' });
+    for (const pc of WT.paychecksBetween(today, today)) if (!pc.received) ev.push({ date: today, amountCents: pc.amountCents, label: 'Paycheck — ' + pc.income.name + ' (not marked received)', kind: 'income', key: pc.key, name: pc.income.name });
     // bills charged to a credit card don't come out of cash (same rule for overdue and upcoming)
-    for (const x of WT.overdue(today)) { if (x.i.accountId && x.i.accountId.startsWith('debt:')) continue; ev.push({ date: today, amountCents: -x.s.remaining, label: x.i.name + ' (overdue)', kind: 'bill' }); }
+    for (const x of WT.overdue(today)) { if (x.i.accountId && x.i.accountId.startsWith('debt:')) continue; ev.push({ date: today, amountCents: -x.s.remaining, label: x.i.name + ' (overdue)', kind: 'bill', id: x.i.id, name: x.i.name, late: true }); }
     for (const i of WT.instancesBetween(today, end)) {
       if (i.skipped) continue; const s = WT.instStatus(i, today); if (s.remaining <= 0) continue;
       if (i.accountId && i.accountId.startsWith('debt:')) continue;
-      ev.push({ date: i.dueDate, amountCents: -s.remaining, label: i.name, kind: 'bill' });
+      ev.push({ date: i.dueDate, amountCents: -s.remaining, label: i.name, kind: 'bill', id: i.id, name: i.name });
     }
     ev.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (b.amountCents - a.amountCents));
     let bal = start; const series = []; let low = { date: today, balance: start };

@@ -62,7 +62,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
   ok(!(await row().getAttribute('class')).includes('s-overdue'), 'missed: not overdue on the due date');
   if (SHOTS) { await row().scrollIntoViewIfNeeded(); await row().screenshot({ path: path.join(SHOTS, '2-missed.png') }); }
   await day('2026-12-02'); await p.waitForTimeout(100);
-  ok((await row().getAttribute('class')).includes('s-overdue'), 'overdue only after the real due date');
+  ok(await p.locator('.late-card[data-inst="' + decId + '"]').count() === 1, 'late only after the real due date');
   // edit: preselected, and can be turned off
   await p.evaluate(id => { WT.setToday('2026-11-20'); WTApp.refresh(); }, decId); await p.waitForTimeout(150);
   await p.evaluate(id => { const t = Object.values(WT.D.templates).find(t => t.name === 'Rent'); document.body.insertAdjacentHTML('beforeend', `<button id="__e" data-act="editTpl" data-id="${t.id}"></button>`); document.getElementById('__e').click(); }); await p.waitForTimeout(250);

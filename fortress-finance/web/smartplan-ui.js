@@ -89,7 +89,7 @@
 .sp .sp-sum { margin: 12px 0 4px; padding: 10px 12px; border-radius: 8px; background: var(--sunken); font-size: 13.5px; color: var(--ink-2); line-height: 1.7; overflow-wrap: anywhere; }
 .sp .sp-sum b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sp .sp-sum .sp-eq-r { color: var(--paid); } .sp .sp-sum .sp-eq-r.neg { color: var(--over); }
-.sp .sp-h4 { font-size: 11px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); margin: 14px 0 4px; }
+.sp .sp-h4 { font-size: 13px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); margin: 14px 0 4px; }
 .sp .sp-bill { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px dotted var(--line-2); }
 .sp .sp-bill { row-gap: 0; }
 .sp .sp-bill .sp-bn { min-width: 0; overflow-wrap: anywhere; grid-row: span 2; }
@@ -100,7 +100,7 @@
 .sp .sp-bill.is-paid .num { color: var(--ink-3); text-decoration: line-through; }
 .sp .sp-bill .sp-fund-btn { grid-column: 3; justify-self: end; font-size: 13px; min-height: 40px; padding: 0 2px; }
 .sp .sp-bill .sp-fund { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; }
-.sp .sp-bill .sp-fund span { flex: none; font-size: 12.5px; color: var(--ink-3); }
+.sp .sp-bill .sp-fund span { flex: none; font-size: 13px; color: var(--ink-3); }
 .sp .sp-bill .sp-fund select { height: 40px; font-size: 16px; min-width: 0; flex: 1; }
 .sp .sp-moved { background: var(--partial-soft); color: var(--partial); }
 .sp .sp-alloc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 140px); gap: 6px 12px; align-items: center; }
@@ -131,7 +131,7 @@
 .sp .sp-tbl tr.on td { background: var(--sb-soft, var(--brand-soft)); }
 .sp .sp-order { margin-top: 6px; }
 .sp .sp-debt { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-bottom: 1px dotted var(--line-2); }
-.sp .sp-debt .sp-rank { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--sunken); font-weight: 700; font-size: 12.5px; }
+.sp .sp-debt .sp-rank { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--sunken); font-weight: 700; font-size: 13px; }
 .sp .sp-debt .sp-dn { min-width: 0; overflow-wrap: anywhere; }
 .sp .sp-debt .sp-mv { display: flex; gap: 4px; }
 .sp .sp-debt .sp-mv .btn { width: 40px; height: 40px; padding: 0; }
@@ -147,7 +147,7 @@
   .sp .sp-tbl tr.on { border-color: var(--sb-accent, var(--brand)); }
   .sp .sp-tbl tr.on td { background: none; }
   .sp .sp-tbl td { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border: 0; text-align: right; }
-  .sp .sp-tbl td::before { content: attr(data-label); color: var(--ink-3); font-size: 12.5px; text-align: left; }
+  .sp .sp-tbl td::before { content: attr(data-label); color: var(--ink-3); font-size: 13px; text-align: left; }
   .sp .sp-tbl td.sp-mname { font-weight: 700; font-size: 15px; }
   .sp .sp-tbl td.sp-mname::before { content: none; }
   .sp .sp-alloc { grid-template-columns: minmax(0, 1fr) 130px; }
@@ -245,7 +245,7 @@
     const list = (Array.isArray(r.unassigned) ? r.unassigned : []).filter(x => x && x.instId && !Object.prototype.hasOwnProperty.call(draft.moves, x.instId));
     if (!list.length) return '';
     const opts = '<option value="">Pick a paycheck…</option>' + pcs.map(q => `<option value="${esc(q.key)}">${esc('The ' + short(q.date) + ' paycheck · ' + (q.incomeName || 'Paycheck'))}</option>`).join('');
-    return `<div class="panel sp-card sp-unassigned"><div class="sp-h4" style="margin-top:0">Overdue bills not in a paycheck yet</div>
+    return `<div class="panel sp-card sp-unassigned"><div class="sp-h4" style="margin-top:0">Late bills not in a paycheck yet</div>
       ${list.map(x => `<div class="sp-bill" data-inst="${esc(x.instId)}">${tickHtml(x, false)}<div class="sp-bn"><b>${esc(x.name)}</b><div class="tiny neg">Was due ${esc(short(x.dueDate))}</div></div><b class="num">${fmt(x.remaining)}</b>
         <label class="sp-fund"><span>Fund from</span><select class="input" data-act-change="spMove" data-inst="${esc(x.instId)}" aria-label="Fund ${esc(x.name)} from which paycheck">${opts}</select></label></div>`).join('')}</div>`;
   }

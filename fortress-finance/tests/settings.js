@@ -59,7 +59,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAIAAABwJOjsAAAAKUlEQVR
   ok(await page.locator('input[name=email]').getAttribute('readonly') === null, 'email is editable when not signed in to Google');
   ok((await page.locator('.avatar').first().textContent()).trim() === 'AR', 'initials avatar');
   await go('dashboard');
-  ok(/^Good (Morning|Afternoon|Evening), Alex$/.test((await page.locator('#main h1').textContent()).trim()), 'Overview greets by first name');
+  ok(/^Good (Morning|Afternoon|Evening), Alex$/.test((await page.locator('#main .greet').textContent()).trim()), 'Ahead greets by first name');
   await go('settings/personal');
   await page.fill('input[name=first]', '<img src=x onerror=alert(1)>'); await save();
   ok(!(await page.evaluate(() => WT.settings().profile.first)).includes('<') && await page.locator('#main img[src=x]').count() === 0, 'name cannot inject HTML');

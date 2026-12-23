@@ -18,6 +18,8 @@ const shot = (page, name, full) => SHOTS ? page.screenshot({ path: path.join(SHO
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
+  // the tip and net worth cards sit in the collapsed "This month" section of Ahead
+  const openMore = page => page.evaluate(() => { const d = document.querySelector('details.rd-more'); if (d) d.open = true; }).then(() => page.waitForTimeout(150));
   const mk = async (o) => {
     o = o || {};
     const ctx = await browser.newContext({ viewport: { width: o.width || 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1, colorScheme: o.dark ? 'dark' : 'light', reducedMotion: 'reduce' });
@@ -25,11 +27,11 @@ const shot = (page, name, full) => SHOTS ? page.screenshot({ path: path.join(SHO
     if (!o.demo) await ctx.addInitScript({ path: SAMPLE });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
     if (o.time) await page.clock.setFixedTime(new Date(o.time));
-    await page.goto(FILE); await page.waitForFunction(() => window.__wtReady);
+    await page.goto(FILE); await page.waitForFunction(() => window.__wtReady); await openMore(page);
     return { ctx, page };
   };
   const go = async (page, r) => { await page.evaluate(r => { location.hash = '#/' + r; }, r); await page.waitForTimeout(250); };
-  const reload = async page => { await page.reload(); await page.waitForFunction(() => window.__wtReady); await page.waitForTimeout(150); };
+  const reload = async page => { await page.reload(); await page.waitForFunction(() => window.__wtReady); await page.waitForTimeout(150); await openMore(page); };
   const noOverflow = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && [...document.querySelectorAll('.hm-card, .hm-list, .hm-sec')].every(e => e.getBoundingClientRect().right <= window.innerWidth + 1));
 
   // ---------------- tip of the day + net worth card

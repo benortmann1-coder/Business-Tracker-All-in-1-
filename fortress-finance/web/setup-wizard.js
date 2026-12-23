@@ -190,7 +190,7 @@
 .wz-dots i { width: 8px; height: 8px; border-radius: 999px; background: var(--line-2); }
 .wz-dots i.on { background: var(--brand); width: 20px; }
 .wz-dots i.done { background: var(--brand); opacity: .45; }
-.wz-count { font-size: 12.5px; color: var(--ink-3); font-weight: 600; }
+.wz-count { font-size: 13px; color: var(--ink-3); font-weight: 600; }
 .wz-lead { margin: 0 0 16px; color: var(--ink-2); line-height: 1.5; }
 .wz-points { list-style: none; padding: 0; margin: 0 0 4px; display: grid; gap: 10px; }
 .wz-points li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }

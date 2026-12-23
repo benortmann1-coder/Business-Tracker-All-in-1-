@@ -879,3 +879,57 @@ test('preferred pay day changes nothing outside the Bills screen and Calendar', 
   const a = snap(false), b = snap(true);
   for (const k of ['months', 'between', 'summary', 'overdue', 'projection', 'paychecks', 'reminders', 'status', 'dueDates', 'afterReset']) assert.deepEqual(b[k], a[k], k + ' identical with a preferred pay day');
 });
+
+test('looking ahead: paychecks and the forecast include bills from months not created yet', () => {
+  fresh(true);
+  WT.addIncome({ name: 'Job', netCents: 135000, schedule: 'biweekly', anchor: '2026-11-13' });
+  WT.addTemplate({ name: 'Rent', amountCents: 120000, anchor: '2026-11-01', frequency: 'monthly' });
+  assert.equal(WT.settings().generatedThrough, '2026-12');
+  WT.ensureThrough('2027-04-30');
+  const jan = WT.paychecksBetween('2027-01-15', '2027-01-29').pop();
+  assert.deepEqual(WT.billsForPaycheck(jan.key).map(i => i.dueDate), ['2027-02-01']);
+  const p = WT.projection(90); // through Feb 4, 2027
+  assert.deepEqual(p.events.filter(e => e.kind === 'bill' && !/overdue/.test(e.label)).map(e => e.date), ['2026-12-01', '2027-01-01', '2027-02-01']);
+  // a bill added later is filled in for those months too
+  const t = WT.addTemplate({ name: 'Gym', amountCents: 3000, anchor: '2026-11-20', frequency: 'monthly' });
+  assert.ok(WT.instancesBetween('2027-02-01', '2027-02-28').some(i => i.templateId === t.id));
+});
+
+test('changing the payday keeps paychecks already received', () => {
+  fresh(true);
+  const inc = WT.addIncome({ name: 'Job', netCents: 150000, schedule: 'biweekly', anchor: '2026-10-09' });
+  const received = mk => WT.monthSummary(mk).income.received;
+  for (const d of ['2026-10-09', '2026-10-23', '2026-11-06']) WT.recordDeposit(inc.id + '|' + d, { amountCents: 150000 });
+  assert.equal(received('2026-10'), 300000);
+  WT.updateIncome(inc.id, { anchor: '2026-11-07' }); // paid on Saturdays from now on
+  assert.equal(received('2026-10'), 300000);
+  assert.equal(received('2026-11'), 150000);
+  // the paycheck received on the 6th isn't expected a second time on the 7th; the next ones follow the new schedule
+  assert.deepEqual(WT.paychecksBetween('2026-10-01', '2026-11-30').map(p => p.date), ['2026-10-09', '2026-10-23', '2026-11-06', '2026-11-21']);
+  // changed to monthly: the received ones stay too
+  WT.updateIncome(inc.id, { schedule: 'monthly', day1: 20 });
+  assert.equal(received('2026-10'), 300000);
+});
+
+test('editing a bill keeps its unpaid entries unless the due date is what changed', () => {
+  fresh(true);
+  const dates = id => WT.instancesBetween('2026-10-01', '2026-12-31').filter(i => i.templateId === id).map(i => i.dueDate + ' ' + i.amountCents);
+  // overdue this month, renamed with a new amount
+  const e = WT.addTemplate({ name: 'Electric', amountCents: 11000, anchor: '2026-11-02', frequency: 'monthly' });
+  WT.updateTemplate(e.id, { name: 'Electric Co', amountCents: 12000 }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-12-02' });
+  assert.deepEqual(dates(e.id), ['2026-11-02 12000', '2026-12-02 12000']);
+  // the next due date moves: the overdue one stays where it is, also after another edit
+  WT.updateTemplate(e.id, { anchor: '2026-12-15' }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-12-02' });
+  assert.deepEqual(dates(e.id), ['2026-11-02 12000', '2026-12-15 12000']);
+  WT.updateTemplate(e.id, { name: 'Power' }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-12-15' });
+  WT.updateTemplate(e.id, { amountCents: 13000 }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-12-15' });
+  assert.deepEqual(dates(e.id), ['2026-11-02 13000', '2026-12-15 13000']);
+  // the entry itself moves within its month: it's replaced, not doubled
+  const w = WT.addTemplate({ name: 'Water', amountCents: 4000, anchor: '2026-11-10', frequency: 'monthly' });
+  WT.updateTemplate(w.id, { anchor: '2026-11-20' }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-11-10' });
+  assert.deepEqual(dates(w.id), ['2026-11-20 4000', '2026-12-20 4000']);
+  // weekly: moving one from Tuesday to Wednesday keeps the earlier unpaid weeks
+  const d = WT.addTemplate({ name: 'Daycare', amountCents: 20000, anchor: '2026-11-03', frequency: 'weekly' });
+  WT.updateTemplate(d.id, { anchor: '2026-11-18' }, { mode: 'future', fromMonth: '2026-11', fromDate: '2026-11-17' });
+  assert.deepEqual(dates(d.id).slice(0, 4).map(x => x.slice(0, 10)), ['2026-11-03', '2026-11-10', '2026-11-18', '2026-11-25']);
+});

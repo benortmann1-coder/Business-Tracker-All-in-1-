@@ -23,7 +23,7 @@
   window.WT_proDialog = f => proDialog(f);
   const PRIVACY_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/privacy/'; // also in the Play listing
   const TERMS_URL = 'https://benortmann1-coder.github.io/Business-Tracker-All-in-1-/fortress-finance/terms/';
-  const APP_VERSION = '1.9.15'; // keep in sync with android/app/build.gradle versionName
+  const APP_VERSION = '1.10.2'; // keep in sync with android/app/build.gradle versionName
 
   // ------------------------------------------------------------ icons
   const P = {
@@ -40,7 +40,7 @@
     list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
     gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
     star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
-    plus: 'M12 5v14M5 12h14', check: 'M20 6 9 17l-5-5', dots: 'M12 6h.01M12 12h.01M12 18h.01', chevL: 'M15 18l-6-6 6-6', chevR: 'M9 18l6-6-6-6',
+    plus: 'M12 5v14M5 12h14', back: 'M9 5h12v14H9l-7-7zM12 9l6 6M18 9l-6 6', check: 'M20 6 9 17l-5-5', dots: 'M12 6h.01M12 12h.01M12 18h.01', chevL: 'M15 18l-6-6 6-6', chevR: 'M9 18l6-6-6-6',
     x: 'M18 6 6 18M6 6l12 12', alert: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
     search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3', download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
     upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12', trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
@@ -60,6 +60,8 @@
   const ui = Object.assign({ route: 'dashboard', month: curMonth(), billFilter: 'all', billSort: 'due-asc', billGroup: 'none', upRange: '14', upGroup: 'timeline', upPaid: false, billSearch: '', billCat: '', billsTab: 'month', pcKey: null, expSearch: '', expCat: '', expSort: 'date', histSearch: '', histKind: '', histSort: 'date-desc', histFrom: '', histTo: '', payoffExtra: 10000, calMonth: curMonth(), repMonth: curMonth() }, (() => { try { return JSON.parse(localStorage.getItem('wt.ui') || '{}'); } catch (e) { return {}; } })());
   // ui comes from localStorage (untrusted): keep only well-formed values
   ['month', 'calMonth', 'repMonth'].forEach(k => { if (!/^\d{4}-\d{2}$/.test(ui[k] || '')) ui[k] = curMonth(); });
+  // the months you were looking at are remembered for the day; a new day opens on the current month
+  if (ui.savedOn !== today()) { ui.month = ui.calMonth = ui.repMonth = curMonth(); }
   ['histFrom', 'histTo'].forEach(k => { if (!/^(\d{4}-\d{2}-\d{2})?$/.test(ui[k] || '')) ui[k] = ''; });
   ui.expOpen = Array.isArray(ui.expOpen) ? ui.expOpen.filter(x => typeof x === 'string').slice(0, 30) : [];
   ['billSearch', 'billCat', 'expSearch', 'expCat', 'histSearch', 'histKind', 'billFilter', 'billSort', 'billView', 'billsTab', 'expSort', 'histSort'].forEach(k => { if (typeof ui[k] !== 'string') ui[k] = ''; else ui[k] = ui[k].slice(0, 200); });
@@ -68,24 +70,23 @@
   if (ui.pcPickedOn != null && !/^\d{4}-\d{2}-\d{2}$/.test(String(ui.pcPickedOn))) ui.pcPickedOn = null;
   ui.pcOvOpen = Array.isArray(ui.pcOvOpen) ? ui.pcOvOpen.filter(x => typeof x === 'string').slice(-12) : [];
   // with app lock on, don't leave typed search text (bill names) in unencrypted localStorage
-  function saveUi() { try { const u = Object.assign({}, ui); if (S.key) { u.billSearch = u.expSearch = u.histSearch = ''; } localStorage.setItem('wt.ui', JSON.stringify(u)); } catch (e) { /* storage blocked */ } }
+  function saveUi() { try { const u = Object.assign({}, ui, { savedOn: today() }); if (S.key) { u.billSearch = u.expSearch = u.histSearch = ''; } localStorage.setItem('wt.ui', JSON.stringify(u)); } catch (e) { /* storage blocked */ } }
   const IMG_DATA = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
   const safeImg = u => (typeof u === 'string' && IMG_DATA.test(u)) ? u : '';
 
   // ------------------------------------------------------------ routing
   const ROUTES = [
-    ['dashboard', 'Dashboard', 'home'], ['bills', 'Bills', 'bills'], ['paychecks', 'Paychecks', 'wallet'], ['calendar', 'Calendar', 'cal'],
+    ['dashboard', 'Ahead', 'home'], ['bills', 'Bills', 'bills'], ['paychecks', 'Paychecks', 'wallet'], ['calendar', 'Calendar', 'cal'],
     ['expenses', 'Expenses', 'cash'], ['debts', 'Debt', 'card'], ['smart', 'Smart Budget', 'sliders'], ['goals', 'Savings goals', 'target'],
-    ['reports', 'Reports', 'chart'], ['progress', 'Net worth', 'trend'], ['history', 'History', 'list'], ['settings', 'Settings', 'gear'],
+    ['forecast', 'Forecast', 'chart'], ['reports', 'Reports', 'pie'], ['progress', 'Net worth', 'trend'], ['history', 'History', 'list'], ['settings', 'Settings', 'gear'],
   ];
-  // Five areas, each with its pages as tabs. Every page keeps its own address (#/debts, #/calendar…),
+  // Four areas, each with its pages as tabs. Every page keeps its own address (#/debts, #/calendar…),
   // so old links still work; the area decides which bottom-nav button lights up and which tabs show.
   const HUBS = [
-    { id: 'home', name: 'Home', icon: 'home', tabs: [{ r: 'dashboard', l: 'Home' }] },
+    { id: 'home', name: 'Ahead', icon: 'home', tabs: [{ r: 'dashboard', l: 'Ahead' }] },
     { id: 'bills', name: 'Bills', icon: 'bills', tabs: [{ r: 'bills', tab: 'upcoming', l: 'Overview' }, { r: 'calendar', l: 'Calendar' }, { r: 'bills', tab: 'manage', l: 'All bills' }, { r: 'bills', tab: 'subs', l: 'Subscriptions' }] },
-    { id: 'plan', name: 'Plan', icon: 'sliders', tabs: [{ r: 'smart', l: 'Budget' }, { r: 'paychecks', l: 'Paychecks' }] },
-    { id: 'spend', name: 'Spending', icon: 'cash', tabs: [{ r: 'expenses', l: 'Expenses' }, { r: 'reports', l: 'Reports' }, { r: 'history', l: 'History' }] },
-    { id: 'wealth', name: 'Wealth', icon: 'trend', tabs: [{ r: 'progress', l: 'Net worth' }, { r: 'debts', l: 'Debt' }, { r: 'goals', l: 'Savings' }] },
+    { id: 'plan', name: 'Budget', icon: 'chart', tabs: [{ r: 'forecast', l: 'Forecast' }, { r: 'paychecks', l: 'Paychecks' }, { r: 'smart', l: 'Smart Budget' }, { r: 'expenses', l: 'Expenses' }, { r: 'reports', l: 'Reports' }, { r: 'history', l: 'History' }] },
+    { id: 'wealth', name: 'Worth', icon: 'trend', tabs: [{ r: 'progress', l: 'Net worth' }, { r: 'debts', l: 'Debt' }, { r: 'goals', l: 'Savings' }] },
   ];
   const hubOf = r => HUBS.find(h => h.tabs.some(t => t.r === r)) || null;
   const MOBILE = HUBS.map(h => h.tabs[0].r); // bottom-nav buttons, by each area's first page
@@ -110,10 +111,10 @@
     ui.route = ROUTES.some(x => x[0] === r) ? r : 'dashboard'; ui.setSec = ui.route === 'settings' && SET_SECTIONS.some(x => x[0] === sub) ? sub : ''; }
 
   // ------------------------------------------------------------ shell
-  // desktop sidebar: the same five areas with their pages listed, then Settings
+  // desktop sidebar: the same four areas with their pages listed, then Settings
   const NAV_GROUPS = [
-    ['Home', ['dashboard']], ['Bills', ['bills', 'calendar']], ['Plan', ['smart', 'paychecks']],
-    ['Spending', ['expenses', 'reports', 'history']], ['Wealth', ['progress', 'debts', 'goals']], ['App', ['settings']],
+    ['', ['dashboard']], ['Bills', ['bills', 'calendar']], ['Budget', ['forecast', 'paychecks', 'smart', 'expenses', 'reports', 'history']],
+    ['Worth', ['progress', 'debts', 'goals']], ['App', ['settings']],
   ];
   function shell() {
     const item = id => { const r = ROUTES.find(x => x[0] === id); return `<a class="nav-item" href="#/${id}" data-nav="${id}">${ic(r[2])}<span>${r[1]}</span>${id === 'bills' ? '<span class="count" id="navOverdue"></span>' : ''}</a>`; };
@@ -121,7 +122,7 @@
       <div class="app">
         <aside class="side" aria-label="Main navigation">
           <div class="brand"><div class="logo">${ic('trend')}</div>Fortress Finance</div>
-          ${NAV_GROUPS.map(([label, ids]) => `<nav class="nav-group"><span class="eyebrow">${label}</span>${ids.map(item).join('')}</nav>`).join('')}
+          ${NAV_GROUPS.map(([label, ids]) => `<nav class="nav-group" aria-label="${label || 'Ahead'}">${label ? `<span class="eyebrow">${label}</span>` : ''}${ids.map(item).join('')}</nav>`).join('')}
           <div class="spacer"></div>
           <div class="side-foot"><i class="dot"></i><span id="saveState">Saved on this device</span></div>
           <button class="side-logout" data-act="logout">${ic('logout')}Log out</button>
@@ -131,31 +132,34 @@
       <nav class="bottom-nav" aria-label="Main navigation">
         ${HUBS.map(h => `<button data-nav-btn="${h.tabs[0].r}" data-hub="${h.id}">${ic(h.icon)}<span>${h.name}</span></button>`).join('')}
       </nav>
-      <button class="fab" data-act="quickAdd" aria-label="Add" title="Add an expense, bill or income">${ic('plus')}</button>
+      <button class="fab" data-act="quickAdd" aria-label="Add" title="Add a purchase, bill or income">${ic('plus')}</button>
       <div class="toast-wrap" id="toasts" role="status" aria-live="polite"></div>
       <div class="tip" id="tip"></div>`;
   }
   function render() {
     readRoute(); applyDisplay();
     const main = $('#main'); if (!main) return;
+    // paychecks show about 100 days ahead, and each one pays bills due up to 46 days after it
+    try { W.ensureThrough(W.addDays(today(), 200)); } catch (e) { console.error(e); }
     $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === ui.route));
     const viewedMonth = ui.route === 'bills' && billsTabOf() === 'upcoming' && upRangeOf() !== 'date' && /^\d{4}-\d{2}$/.test(ui.month || '') ? ui.month : curMonth();
     const monthTint = monthColorSlot(viewedMonth);
     if (monthTint) document.body.dataset.month = monthTint; else delete document.body.dataset.month;
     document.body.dataset.route = ui.route;
-    const oc = $('#navOverdue'); if (oc) { const n = W.overdue().length; oc.textContent = n ? n : ''; oc.title = n ? n + ' overdue' : ''; }
+    const oc = $('#navOverdue'); if (oc) { const n = W.overdue().length; oc.textContent = n ? n : ''; oc.title = n ? n + ' late' : ''; }
     const hub = hubOf(ui.route);
     $$('[data-nav-btn]').forEach(b => b.classList.toggle('active', !!hub && b.dataset.hub === hub.id));
     if (hub && hub.tabs.length > 1 && (ui.hubLast || {})[hub.id] !== ui.route) { ui.hubLast = Object.assign({}, ui.hubLast, { [hub.id]: ui.route }); saveUi(); }
     const y = window.scrollY;
     const piFocus = piKeepFocus(); // Personal info: save pending typing first, keep the cursor where it was
     try { main.innerHTML = demoBar() + (PRO.routeLocked(ui.route) ? proPage(ui.route) : (VIEWS[ui.route] || VIEWS.dashboard)()); }
-    catch (e) { console.error(e); main.innerHTML = `<div class="card render-error"><h3>This page didn't load</h3><p>Nothing was changed, and your records are still on this phone. Try another page, or go back to Home. If it keeps happening, email wealthtrack.help@outlook.com and include this line:</p><p class="tiny muted"><code>${esc(ui.route)}: ${esc(e.message)}</code></p><p><a class="btn sm" href="#/dashboard">Go to Home</a></p></div>`; }
-    decorate(main);
+    catch (e) { console.error(e); main.innerHTML = `<div class="card render-error"><h3>This page didn't load</h3><p>Nothing was changed, and your records are still on this phone. Try another page, or go back to Ahead. If it keeps happening, email wealthtrack.help@outlook.com and include this line:</p><p class="tiny muted"><code>${esc(ui.route)}: ${esc(e.message)}</code></p><p><a class="btn sm" href="#/dashboard">Go to Ahead</a></p></div>`; }
+    decorate(main); paintBars();
     if (!render.obs && typeof MutationObserver === 'function') { render.obs = new MutationObserver(() => { clearTimeout(render.obsT); render.obsT = setTimeout(() => decorate(main), 0); }); render.obs.observe(main, { childList: true, subtree: true }); }
     // quick access to Settings, top right of every page
     const tb = main.querySelector('.topbar');
     if (tb && hub && !main.querySelector('.hub-tabs') && !main.querySelector('.pro-page')) tb.insertAdjacentHTML('beforebegin', hubTabs(hub));
+    { const on = main.querySelector('.hub-tabs .on'); if (on) on.parentNode.scrollLeft = Math.max(0, on.offsetLeft - on.parentNode.offsetLeft - 40); }
     if (tb && !tb.querySelector('.quick-set')) tb.insertAdjacentHTML('beforeend', `<button class="btn icon quick-set" data-nav-go="settings" aria-label="Settings" title="Settings">${ic('gear')}</button>`);
     // the lock screen can't read encrypted data, so only the first name is kept for its greeting
     try { const fn = (profile().first || '').slice(0, 40); if (fn !== render.greet) { render.greet = fn; S.setGreetName(fn); } } catch (e) { /* storage blocked */ }
@@ -187,15 +191,23 @@
   let modalStack = [];
   function modal(o) {
     const ov = document.createElement('div'); ov.className = 'overlay';
-    ov.innerHTML = `<form class="modal${o.wide ? ' wide' : ''}" novalidate>
-      <div class="modal-h"><h2>${o.title}</h2><button type="button" class="btn ghost icon" data-close aria-label="Close">${ic('x')}</button></div>
+    const back = document.activeElement, titleId = 'mt' + (++modal.n);
+    ov.innerHTML = `<form class="modal${o.wide ? ' wide' : ''}${o.cls ? ' ' + o.cls : ''}" novalidate role="dialog" aria-modal="true" aria-labelledby="${titleId}" tabindex="-1">
+      <div class="modal-h"><h2 id="${titleId}">${o.title}</h2><button type="button" class="btn ghost icon" data-close aria-label="Close">${ic('x')}</button></div>
       <div class="modal-b">${o.body || ''}</div>
       ${o.footer !== false ? `<div class="modal-f">${o.footer || `<button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">${o.submit || 'Save'}</button>`}</div>` : ''}
     </form>`;
     document.body.appendChild(ov);
     const form = ov.querySelector('form');
-    const close = () => { ov.remove(); modalStack = modalStack.filter(m => m !== close); };
+    // focus goes in when it opens, stays in while it's open, and goes back to where it was
+    const close = () => { const had = ov.contains(document.activeElement) || document.activeElement === document.body; ov.remove(); modalStack = modalStack.filter(m => m !== close); if (had && back && back.isConnected && back.focus) back.focus({ preventScroll: true }); };
     modalStack.push(close);
+    ov.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const list = $$('a[href], button, input, select, textarea, summary', form).filter(el => !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null); if (!list.length) return;
+      const a = list[0], z = list[list.length - 1];
+      if (e.shiftKey && (document.activeElement === a || document.activeElement === form)) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    });
     ov.addEventListener('mousedown', e => { if (e.target === ov) close(); });
     $$('[data-close]', ov).forEach(b => b.onclick = close);
     let busy = false;
@@ -211,8 +223,10 @@
     });
     if (o.onMount) o.onMount(form, close);
     const first = form.querySelector('[autofocus]'); if (first && window.matchMedia('(min-width: 641px)').matches) setTimeout(() => first.focus(), 50);
+    else form.focus({ preventScroll: true }); // phones: no keyboard until you tap a field
     return { el: form, close };
   }
+  modal.n = 0;
   function confirmBox(title, html, okLabel, danger) {
     return new Promise(res => {
       let done = false;
@@ -258,7 +272,7 @@
   const needDate = (v, label) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) throw new UserError('Pick a ' + (label || 'date')); return v; };
 
   // ------------------------------------------------------------ status helpers
-  const STATUS = { paid: ['Paid', 'paid'], partial: ['Partly paid', 'partial'], 'due-soon': ['Due soon', 'due'], upcoming: ['Upcoming', 'due'], overdue: ['Overdue', 'over'], 'overdue-partial': ['Overdue · partly paid', 'over'], skipped: ['Skipped', 'skip'] };
+  const STATUS = { paid: ['Paid', 'paid'], partial: ['Partly paid', 'partial'], 'due-soon': ['Due soon', 'due'], upcoming: ['Upcoming', 'due'], overdue: ['Late', 'over'], 'overdue-partial': ['Late · partly paid', 'over'], skipped: ['Skipped', 'skip'] };
   const pill = st => `<span class="pill ${STATUS[st][1]}">${STATUS[st][0]}</span>`;
   // preferred pay day: "Pay by Nov 30 · due Dec 1" (the real due date is always shown too)
   const md = d => W.MONTHS[+d.slice(5, 7) - 1].slice(0, 3) + ' ' + (+d.slice(8, 10)); // "Nov 30"
@@ -267,15 +281,14 @@
     const when = d === 0 ? 'Pay today' : d === 1 ? 'Pay tomorrow' : d <= 14 ? `Pay in ${d} days · by ${md(st.payBy)}` : 'Pay by ' + md(st.payBy);
     return when + ' · due ' + md(i.dueDate);
   }
-  // noDate: the bill row already shows the due date in its own date column
-  function dueText(i, st, noDate) {
+  function dueText(i, st) {
     const d = W.diffDays(today(), i.dueDate);
     if (st.status === 'paid' || st.status === 'skipped') return W.dateLabel(i.dueDate);
-    if (d === 0) return 'Due today';
-    if (d === 1) return 'Due tomorrow';
-    if (d < 0) return `${-d} day${d === -1 ? '' : 's'} overdue` + (noDate ? '' : ` · ${W.shortDate(i.dueDate)}`);
-    if (d <= 14) return `Due in ${d} days` + (noDate ? '' : ` · ${W.shortDate(i.dueDate)}`);
-    return noDate ? 'Upcoming' : 'Due ' + W.dateLabel(i.dueDate);
+    if (d === 0) return 'Due today · ' + W.shortDate(i.dueDate);
+    if (d === 1) return 'Due tomorrow · ' + W.shortDate(i.dueDate);
+    if (d < 0) return `${-d} day${d === -1 ? '' : 's'} late · ${W.shortDate(i.dueDate)}`;
+    if (d <= 14) return `Due in ${d} days · ${W.shortDate(i.dueDate)}`;
+    return 'Due ' + W.dateLabel(i.dueDate);
   }
   function billRow(i, o) {
     o = o || {};
@@ -304,20 +317,18 @@
     const paidOn = pays.length ? pays.reduce((d, p) => p.date > d ? p.date : d, pays[0].date) : null;
     const paidOnTxt = paidOn ? (paidOn === today() ? 'today' : W.shortDate(paidOn)) : '';
     const dueLine = auto && st.status === 'paid' ? 'Auto-paid ' + (paidOnTxt || W.shortDate(i.dueDate))
-      : auto && st.remaining > 0 && st.status !== 'skipped' ? (i.dueDate === today() ? 'Auto-pays today' : 'Upcoming · auto-pays ' + W.shortDate(i.dueDate))
+      : auto && st.remaining > 0 && st.status !== 'skipped' ? (i.dueDate === today() ? 'Auto-pays today · ' + W.shortDate(i.dueDate) : 'Auto-pays ' + W.shortDate(i.dueDate))
       : st.status === 'paid' ? 'Paid ' + paidOnTxt + (st.paid > i.amountCents ? ' · ' + fmt(st.paid) : '') + ' · due ' + W.shortDate(i.dueDate)
       : st.status === 'skipped' ? 'Skipped · ' + W.shortDate(i.dueDate)
       : st.payBy ? payByText(i, st) + (st.paid > 0 ? ' · paid ' + fmt(st.paid) + ' ' + paidOnTxt : '')
       : st.missedPayBy ? `<span class="missed-pb">${dueText(i, st)} · missed your ${esc(md(st.missedDate))} pay day</span>` + (st.paid > 0 ? ' · paid ' + fmt(st.paid) + ' ' + paidOnTxt : '')
-      : dueText(i, st, true) + (st.paid > 0 ? ' · paid ' + fmt(st.paid) + ' ' + paidOnTxt : '');
+      : dueText(i, st) + (st.paid > 0 ? ' · paid ' + fmt(st.paid) + ' ' + paidOnTxt : '');
     const catTag = `<span class="cat-tag" style="--c:${W.catColor(i.category)}" title="Category">${esc(W.catName(i.category))}</span>`;
     return `<div class="bill s-${st.status}${auto ? ' autopay' : ''}" data-inst="${i.id}" data-tpl="${esc(i.templateId || '')}">
       ${tick}
-      <div class="dcol" aria-hidden="true"><b>${esc(W.MONTHS[+i.dueDate.slice(5, 7) - 1].slice(0, 3))} ${+i.dueDate.slice(8, 10)}</b><small>${i.dueDate.slice(0, 4)}</small></div>
       <div class="body">
         <div class="name"><span class="nm">${esc(i.name)}</span>${flags.join('')}</div>
-        <div class="meta"><span class="due">${dueLine}</span>${pc ? `<span class="pc"> · ${W.shortDate(pc.date)} check</span>` : ''}</div>
-        <div class="tags">${catTag}</div>
+        <div class="meta"><span class="due">${dueLine}</span>${pc ? `<span class="pc"> · ${W.shortDate(pc.date)} check</span>` : ''}<span class="cat"> · ${catTag}</span></div>
       </div>
       <div class="amt" title="${esc(label)}">${fmt(i.amountCents)}${st.paid > 0 && st.remaining > 0 ? `<span class="sub">${fmt(st.remaining)} left</span>` : ''}</div>
       <button class="btn sm icon ghost more" data-act="billMenu" data-id="${i.id}" aria-label="More options for ${esc(i.name)}">${ic('dots')}</button>
@@ -466,7 +477,7 @@
       return `<div class="cc-group">${g.items.length > 1 ? `<div class="cc-group-h"><b>${esc(g.name)}</b><span class="tiny faint">${g.items.length} payments · ${fmt(sum)}</span></div>` : ''}
         ${g.items.map(x => `<button type="button" class="cat-acc-row cc-row${x.repeat ? ' repeat' : ''}" ${x.kind === 'bill' ? `data-act="paidMenu" data-id="${esc(x.instanceId)}"` : 'data-nav-go="debts"'} aria-label="${esc(x.name)}, ${fmt(x.amountCents)}, paid ${W.shortDate(x.date)}">
           <span class="grow"><span class="nm">${g.items.length > 1 ? 'Paid ' + W.shortDate(x.date) : esc(x.name)}</span><span class="tiny faint">${g.items.length > 1 ? '' : 'Paid ' + W.shortDate(x.date) + ' · '}${forWhat(x)}${x.repeat ? ' · <span class="pill over">Paid twice?</span>' : x.over ? ' · <span class="pill due">More than the bill</span>' : ''}</span></span><b class="num">${fmt(x.amountCents)}</b></button>`).join('')}</div>`;
-    }).join('') + (cards.some(x => x.repeat) ? `<div class="callout red small" style="margin:8px 0">${ic('alert')}<div><b>Paid twice?</b> The same month's bill was paid in full more than once. If one was entered by mistake, open <button class="link" data-nav-go="history">Spending → History</button> and tap <b>Void</b> on the extra payment. The other payment stays.</div></div>` : '');
+    }).join('') + (cards.some(x => x.repeat) ? `<div class="callout red small" style="margin:8px 0">${ic('alert')}<div><b>Paid twice?</b> The same month's bill was paid in full more than once. If one was entered by mistake, open <button class="link" data-nav-go="history">Budget → History</button> and tap <b>Void</b> on the extra payment. The other payment stays.</div></div>` : '');
   }
   function donut(items, center) { return rankBars(items, { empty: center ? '' : undefined }); }
   // ------------------------------------------------------------ DASHBOARD
@@ -506,10 +517,7 @@
   // where each widget lives: summary spans the page; main = left column, side = right column
   const WIDGETS = {
     summary: { name: 'Month at a glance', col: 'top', html: dashSummary },
-    overdue: { name: 'Overdue bills', col: 'main', html: dashOverdue },
-    upcoming: { name: 'Coming up (next 14 days)', col: 'main', html: dashUpcoming },
     charts: { name: 'Cash flow chart', col: 'main', html: dashCharts },
-    projection: { name: 'Cash forecast', col: 'main', html: dashProjection },
     nextcheck: { name: 'This paycheck', col: 'side', html: dashPaycheck },
     progress: { name: 'Where it went', col: 'side', html: dashProgress },
     smart: { name: 'Smart Budget', col: 'side', html: dashSmart },
@@ -544,14 +552,14 @@
     ${needBal}<div class="figures" style="--n:5">
       ${fig('Income', fmt(sm.income.total), sm.income.received ? fmt(sm.income.received) + ' received' : 'expected')}
       ${fig('Bills', fmt(sm.bills.total), sm.bills.count + ' this month')}
-      ${fig('Unpaid', fmt(sm.bills.remaining), sm.bills.overdue ? `<span class="neg">${fmt(sm.bills.overdue)} overdue</span>` : 'nothing overdue', sm.bills.overdue ? 'neg' : '')}
+      ${fig('Unpaid', fmt(sm.bills.remaining), sm.bills.overdue ? `<span class="neg">${fmt(sm.bills.overdue)} late</span>` : 'nothing late', sm.bills.overdue ? 'neg' : '')}
       ${fig('Spent', fmt(sm.totalSpending), 'bills paid + purchases')}
       ${fig('Debt', fmt(debt), W.debts().filter(d => !d.closed).length + ' accounts')}
     </div>`;
   }
   function bucketOf(date, t) {
     const d = W.diffDays(t, date);
-    if (d < 0) return ['overdue', 'Overdue'];
+    if (d < 0) return ['overdue', 'Late'];
     if (d === 0) return ['today', 'Today'];
     if (d === 1) return ['tomorrow', 'Tomorrow'];
     const toSat = 6 - W.dow(t);
@@ -571,18 +579,6 @@
       const total = g.items.reduce((a, x) => a + (x.s.status === 'skipped' ? 0 : x.i.amountCents), 0);
       return `<div class="group-h"><span class="t ${g.cls || ''}">${esc(g.label)}</span><span class="s">${g.items.length} bill${g.items.length === 1 ? '' : 's'} · ${due === total ? `<b>${fmt(total)}</b>` : `<b>${fmt(due)}</b> left of ${fmt(total)}`}</span></div><div class="list">${g.items.map(x => billRow(x.i, opts.row)).join('')}</div>`;
     }).join('');
-  }
-  function dashOverdue() {
-    const items = W.overdue();
-    if (!items.length) return '';
-    return `<section class="section">${sectionH(`<span class="neg">Overdue</span>`, `${items.length} bill${items.length === 1 ? '' : 's'} · ${fmt(items.reduce((a, x) => a + x.s.remaining, 0))}`)}<div class="list">${items.map(x => billRow(x.i)).join('')}</div></section>`;
-  }
-  function dashUpcoming() {
-    const t = today(); const items = W.instancesBetween(t, W.addDays(t, 14)).filter(i => !i.skipped).map(i => ({ i, s: W.instStatus(i) })).filter(x => x.s.remaining > 0);
-    const total = items.reduce((a, x) => a + x.s.remaining, 0);
-    return `<section class="section">${sectionH('Coming up', `${fmt(total)} over the next 14 days`, '')}
-      ${items.length ? groupedList(items, x => bucketOf(x.i.dueDate, t)) : `<div class="empty"><b>Nothing due for two weeks</b>Enjoy the quiet.</div>`}
-      <div style="padding-top:10px"><a class="link" href="#/bills" data-act="openUpcoming">See everything that's coming up →</a></div></section>`;
   }
   function dashPaycheck() {
     const cur = W.currentPaycheck();
@@ -625,14 +621,6 @@
     return `<section class="section">${sectionH('Cash flow', 'Last 6 months · tap a month')}
       <div style="margin-top:12px">${barChart({ title: 'Income, bills and spending by month', labels: months.map(m => W.monthLabel(m, true).slice(0, 3)), keys: months, click: 'openMonth', current: 5, series: [{ name: 'Income', color: 'var(--s1)', values: sums.map(s => s.income.total) }, { name: 'Bills due', color: 'var(--s2)', values: sums.map(s => s.bills.total) }, { name: 'Spent', color: 'var(--s3)', values: sums.map(s => s.totalSpending) }] })}</div></section>`;
   }
-  function dashProjection() {
-    const pr = W.projection(60);
-    const labels = pr.series.map(p => W.axisDate(p.date)), tipLabels = pr.series.map(p => W.shortDate(p.date)); // axis ticks stay short; the tooltip has the full date
-    const li = pr.series.findIndex(p => p.date === pr.low.date);
-    return `<section class="section">${sectionH('Cash forecast', 'Next 60 days')}
-      <p class="small muted" style="margin:10px 0 4px">${pr.low.balance < 0 ? `<span class="neg"><b>Heads up:</b></span> at this pace checking dips to <b class="neg">${fmt(pr.low.balance)}</b> around ${W.dateLabel(pr.low.date)}.` : `Lowest point is <b>${fmt(pr.low.balance)}</b> around ${W.dateLabel(pr.low.date)}.`} Counts expected paychecks${W.settings().projectionIncludesSetAsides ? ', set-asides' : ''} and every unpaid bill on its due date.</p>
-      ${lineChart({ title: 'Projected checking balance', labels, tipLabels, series: [{ name: 'Projected balance', color: pr.low.balance < 0 ? 'var(--over)' : 'var(--brand)', values: pr.series.map(p => p.balance), fill: true }], maxLabels: 6, mark: { index: li, label: 'Low ' + short$(pr.low.balance) } })}</section>`;
-  }
   function dashDebt() {
     const total = W.totalDebt();
     const sim = W.simulatePayoff(W.debtInputs(), 0, 'minimum');
@@ -654,17 +642,17 @@
   function viewDashboard() {
     const s = W.settings().dashboard; const order = s.order.filter(k => WIDGETS[k] && !s.hidden.includes(k));
     Object.keys(WIDGETS).forEach(k => { if (!s.order.includes(k) && !s.hidden.includes(k)) order.push(k); });
-    const col = c => order.filter(k => WIDGETS[k].col === c).sort((a, b) => (a === 'overdue' ? -1 : 0) - (b === 'overdue' ? -1 : 0)).map(k => WIDGETS[k].html()).join('');
-    const nxt = W.nextPaycheck(W.addDays(today(), 1));
-    const days = nxt ? W.diffDays(today(), nxt.date) : null;
-    const nm = profile().first; const greet = greeting();
-    return `<div class="topbar"><div><h1 class="greet">${esc(greet)}${nm ? ', ' + esc(nm) : ''}</h1><div class="sub">${W.dateLabel(today(), true)}${days != null ? ` · payday ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days'}` : ''}</div></div>
-      <div class="row wrap">${monthSel('month', ui.month)}</div></div>
-      <div class="fade-in">${W.settings().guest && GD.supported() && !(W.settings().account && W.settings().account.email) ? `<div class="callout red guest-banner">${ic('alert')}<div><b>Guest mode: your data is not backed up.</b> If you lose or reset this phone, it's gone. <button class="link" data-act="gdSignIn">Sign in with Google</button></div></div>` : ''}${col('top')}${homeExt('renderDashboardTop')}<div class="split" style="margin-top:30px"><div>${col('main')}</div><div>${col('side')}</div></div></div>`;
+    const col = c => order.filter(k => WIDGETS[k].col === c).map(k => WIDGETS[k].html()).join('');
+    const guest = W.settings().guest && GD.supported() && !(W.settings().account && W.settings().account.email);
+    return window.WTRoadUI.renderHome({
+      banner: debtBillNote() + (guest ? `<div class="callout red guest-banner">${ic('alert')}<div><b>Guest mode: your data is not backed up.</b> If you lose or reset this phone, it's gone. <button class="link" data-act="gdSignIn">Sign in with Google</button></div></div>` : ''),
+      html: `<div class="row wrap rd-month">${monthSel('month', ui.month)}</div>${col('top')}${homeExt('renderDashboardTop')}<div class="split" style="margin-top:30px"><div>${col('main')}</div><div>${col('side')}</div></div>`,
+    });
   }
+  const viewForecast = () => window.WTRoadUI.renderForecast();
   // ------------------------------------------------------------ BILLS
   function viewBills() {
-    const head = `${hubTabs(hubOf('bills'))}<div class="topbar"><div><h1>Bills</h1><div class="sub">Tap the box to mark a bill paid. Each month keeps its own record.</div></div><div class="row wrap desk-only"><button class="btn primary" data-act="addBill">${ic('plus')}New bill</button></div></div>`;
+    const head = `${hubTabs(hubOf('bills'))}<div class="topbar bills-top"><div><h1>Bills</h1></div>${billsTabOf() === 'upcoming' && upRangeOf() !== 'date' ? monthSel('month', ui.month) : ''}<div class="row wrap desk-only"><button class="btn primary" data-act="addBill">${ic('plus')}New bill</button></div></div>`;
     const tab = billsTabOf();
     if (tab === 'manage') return head + `<div style="margin-top:16px">${viewManageBills()}</div>`;
     if (tab === 'subs') return head + `<div style="margin-top:16px">${viewSubs()}</div>`;
@@ -683,15 +671,39 @@
     const counts = {}; Object.keys(BILL_FILTERS).forEach(k => counts[k] = items.filter(BILL_FILTERS[k][1]).length);
     items = items.filter((BILL_FILTERS[ui.billFilter] || BILL_FILTERS.all)[1]);
     items.sort(viewSorter());
-    const prevOver = o.isCurrent ? W.overdue().filter(x => W.monthOf(x.i.dueDate) < mk) : [];
+    const prevOver = o.isCurrent ? applyBillSearch(W.overdue().filter(x => W.monthOf(x.i.dueDate) < mk)) : [];
     const group = viewGroup(false);
+    // this month in due-date order reads by payday: late bills as cards, then what's due before and after it
+    const byPayday = o.isCurrent && billView() === 'due' && ['all', 'unpaid', 'overdue'].includes(ui.billFilter);
+    let list = '';
+    if (byPayday) {
+      const late = prevOver.concat(items.filter(x => x.s.overdue)), cards = late.slice(0, 3), more = late.slice(3);
+      list = (cards.length ? window.WTRoadUI.lateCards(cards) + (more.length ? `<div class="group-h"><span class="t over">${more.length} more late</span><span class="s"><b>${fmt(more.reduce((a, x) => a + x.s.remaining, 0))}</b></span></div><div class="list">${more.map(x => billRow(x.i)).join('')}</div>` : '') : '') + paydayGroups(items.filter(x => !x.s.overdue), mk);
+    } else {
+      list = (prevOver.length ? `<div class="group-h" style="padding-top:14px"><span class="t over">Still unpaid from earlier months</span><span class="s"><b>${fmt(prevOver.reduce((a, x) => a + x.s.remaining, 0))}</b></span></div><div class="list">${prevOver.map(x => billRow(x.i)).join('')}</div>` : '') + (items.length ? renderBillGroups(items, group, { month: mk }) : '');
+    }
     return rangeSeg + `
-      <div class="toolbar" style="padding-top:12px">${monthSel('month', mk)}</div>
+      ${debtBillNote()}${billToolbar(counts, true, filterSummary(items))}
+      <div>${list || `<div class="empty">${W.billsShownInMonth(mk).length ? '<b>No bills match</b>Try a different filter or search.' : '<b>No bills for ' + W.monthLabel(mk) + '</b>Generate the month or add a bill.'}</div>`}</div>
       ${billSummary(o, pct)}
-      ${prevOver.length ? `<div class="group-h" style="padding-top:14px"><span class="t over">Still unpaid from earlier months</span><span class="s"><b>${fmt(prevOver.reduce((a, x) => a + x.s.remaining, 0))}</b></span></div><div class="list">${prevOver.map(x => billRow(x.i)).join('')}</div>` : ''}
-      ${billToolbar(counts, true, filterSummary(items))}
-      <div>${items.length ? renderBillGroups(items, group, { month: mk }) : `<div class="empty">${W.billsShownInMonth(mk).length ? '<b>No bills match</b>Try a different filter or search.' : '<b>No bills for ' + W.monthLabel(mk) + '</b>Generate the month or add a bill.'}</div>`}</div>
       <details class="month-tools"${ui.monthToolsOpen ? ' open' : ''}><summary>${ic('gear')}Month tools</summary><div class="foot-actions"><button class="btn sm ghost" data-act="refreshMonth">${ic('cal')}Refresh due dates</button><button class="btn sm ghost" data-act="genNext">${ic('plus')}Generate next month</button><button class="btn sm ghost danger" data-act="resetMonth">${ic('undo')}Reset this month…</button></div></details>`;
+  }
+  // Paid bills together at the top (one tap to open), then "Before payday" and "After" it. When payday falls after
+  // this month ends, next month's bills due before it are listed too, so nothing due before the money comes is hidden.
+  function paydayGroups(items, mk) {
+    const t = today(), end = W.monthEnd(mk), nxt = W.nextPaycheck(W.addDays(t, 1)), pd = nxt ? nxt.date : null;
+    const paid = items.filter(x => x.s.status === 'paid'), skipped = items.filter(x => x.s.status === 'skipped');
+    let open = items.filter(x => x.s.status !== 'paid' && x.s.status !== 'skipped');
+    if (pd && pd > end && ui.billFilter !== 'overdue') open = open.concat(applyBillSearch(W.billsShownBetween(W.addDays(end, 1), W.addDays(pd, 6)).map(i => ({ i, s: W.instStatus(i) })).filter(x => x.s.remaining > 0 && x.s.status !== 'skipped' && !open.some(y => y.i.id === x.i.id))));
+    const sum = l => l.reduce((a, x) => a + x.s.remaining, 0);
+    const sec = (title, l) => l.length ? `<div class="group-h"><span class="t">${title}</span><span class="s"><b>${fmt(sum(l))}</b></span></div><div class="list">${l.map(x => billRow(x.i)).join('')}</div>` : '';
+    const before = pd ? open.filter(x => x.i.dueDate < pd) : open, after = pd ? open.filter(x => x.i.dueDate >= pd) : [];
+    const paidSum = paid.reduce((a, x) => a + x.i.amountCents, 0);
+    return (paid.length ? `<details class="paid-group" data-remember="paidOpen"${ui.paidOpen || !open.length ? ' open' : ''}><summary><span class="t">Paid · ${paid.length}</span><b class="num">${fmt(paidSum)}</b></summary><div class="list">${paid.map(x => billRow(x.i)).join('')}</div></details>` : '')
+      + sec(pd ? 'Before payday, ' + W.shortDate(pd) : 'Still to pay', before)
+      + (pd && !before.length && after.length ? `<p class="rd-note">Nothing else is due before payday on ${W.shortDate(pd)}.</p>` : '')
+      + sec(pd ? 'After ' + W.shortDate(pd) : '', after)
+      + (skipped.length ? `<div class="group-h"><span class="t">Skipped</span></div><div class="list">${skipped.map(x => billRow(x.i)).join('')}</div>` : '');
   }
   // Month tools stay open across re-renders once you open them (so Generate next month doesn't snap it shut)
   document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('month-tools')) ui.monthToolsOpen = e.target.open; }, true);
@@ -704,7 +716,7 @@
       : sm.count ? `<span class="pos">${ic('check')}Everything for ${mName} is paid</span>` : `No bills in ${mName}`;
     // overdue: for this month it includes bills carried over from earlier months; other months show their own
     const overN = o.isCurrent ? o.overdueCount : 0, overAmt = o.isCurrent ? o.overdueTotal : sm.overdue;
-    const overdue = overAmt > 0 ? `<div class="bsum-over">${ic('alert')}<span class="grow"><b>${fmt(overAmt)} overdue</b>${overN ? ' · ' + bills(overN) : ''}. Pay these first.</span><button class="btn sm" data-act="billFilter" data-f="overdue">Show</button></div>` : '';
+    const overdue = overAmt > 0 ? `<div class="bsum-over">${ic('alert')}<span class="grow"><b>${fmt(overAmt)} late</b>${overN ? ' · ' + bills(overN) : ''}. Pay these first.</span><button class="btn sm" data-act="billFilter" data-f="overdue">Show</button></div>` : '';
     let outlook = '';
     if (o.isCurrent) {
       if (o.available == null) {
@@ -739,7 +751,7 @@
   const BILL_FILTERS = {
     all: ['All', () => true],
     unpaid: ['Unpaid', x => x.s.remaining > 0 && x.s.status !== 'skipped'],
-    overdue: ['Overdue', x => x.s.overdue],
+    overdue: ['Late', x => x.s.overdue],
     soon: ['Due in 7 days', x => x.s.status === 'due-soon' || (x.s.status === 'partial' && W.diffDays(today(), x.i.dueDate) <= 7)],
     partial: ['Partly paid', x => x.s.status.includes('partial')],
     paid: ['Paid', x => x.s.status === 'paid'],
@@ -756,7 +768,7 @@
   // One "Sort & group" dropdown: [label, how rows are sorted, sort|group, grouping]
   const BILL_VIEWS = {
     due: ['Sort: Due date', byDue, 'sort', 'none'],
-    status: ['Sort: Status (overdue first)', byStatus, 'sort', 'none'],
+    status: ['Sort: Status (late first)', byStatus, 'sort', 'none'],
     name: ['Sort: Name (A–Z)', byName, 'sort', 'none'],
     mine: ['Sort: My order', byMine, 'sort', 'none'],
     category: ['Group: Category', byDue, 'group', 'category'],
@@ -787,7 +799,7 @@
     let main, sub, neg = false;
     if (f === 'all') { main = fmt(t.remaining) + left; sub = t.unpaidCount ? bills(t.unpaidCount) + ' still to pay' : 'Everything is paid'; }
     else if (f === 'unpaid') { main = fmt(t.remaining) + left; sub = t.autoRemaining ? fmt(t.autoRemaining) + ' of it pays itself (auto-pay)' : (n ? 'All of it needs paying by you' : 'Nothing left to pay'); }
-    else if (f === 'overdue') { main = fmt(t.overdue) + ' <span>overdue</span>'; neg = t.overdue > 0; sub = n ? 'Pay these first' : 'Nothing overdue'; }
+    else if (f === 'overdue') { main = fmt(t.overdue) + ' <span>late</span>'; neg = t.overdue > 0; sub = n ? 'Pay these first' : 'Nothing late'; }
     else if (f === 'soon') { main = fmt(t.remaining) + ' <span>due</span>'; sub = n ? 'In the next 7 days' : 'Nothing due in the next 7 days'; }
     else if (f === 'partial') { main = fmt(t.remaining) + left; sub = fmt(t.paid) + ' already paid on these'; }
     else if (f === 'paid') { main = fmt(t.paid) + ' <span>paid</span>'; sub = n ? 'Done for this month' : 'Nothing paid yet'; }
@@ -800,8 +812,8 @@
   function billToolbar(counts, showFilters, summary) {
     const cur = billView();
     const opts = kind => Object.entries(BILL_VIEWS).filter(([, x]) => x[2] === kind).map(([v, [l]]) => opt(v, l, cur)).join('');
-    return `<div class="toolbar" style="padding-top:20px">
-        <div class="search">${ic('search')}<input class="input" placeholder="Search name, category or amount" value="${esc(ui.billSearch)}" data-bind="billSearch" aria-label="Search bills"></div>
+    return `<div class="toolbar">
+        <div class="search">${ic('search')}<input class="input" placeholder="Find a bill" value="${esc(ui.billSearch)}" data-bind="billSearch" aria-label="Search bills"></div>
         <select class="input bill-view" data-bind="billView" aria-label="Sort and group bills"><optgroup label="Sort by">${opts('sort')}</optgroup><optgroup label="Group by">${opts('group')}</optgroup></select>
       </div>
       ${showFilters ? `<div class="chips" style="padding-bottom:8px">${Object.entries(BILL_FILTERS).filter(([k]) => ['all', 'unpaid', 'soon', 'paid'].includes(k) || counts[k] > 0 || ui.billFilter === k).map(([k, [l]]) => `<button class="chip ${ui.billFilter === k ? 'on' : ''}" data-act="billFilter" data-f="${k}">${l}<span class="n">${counts[k]}</span></button>`).join('')}</div>${summary || ''}` : ''}`;
@@ -815,7 +827,7 @@
     const fn = {
       timeline: x => { const [k, l] = bucketOf(x.i.dueDate, t); return [k, l, k === 'overdue' ? 'over' : '']; },
       week: x => { const d = W.parts(x.i.dueDate).d; const w = Math.min(4, Math.floor((d - 1) / 7)); const mk = W.monthOf(x.i.dueDate); const a = w * 7 + 1, b = w === 4 ? W.dim(+mk.slice(0, 4), +mk.slice(5, 7)) : a + 6; return [mk + w, W.MONTHS[+mk.slice(5, 7) - 1].slice(0, 3) + ' ' + a + '–' + Math.min(b, W.dim(+mk.slice(0, 4), +mk.slice(5, 7))), '']; },
-      status: x => { const st = x.s.status; const k = st.startsWith('overdue') ? 'overdue' : st === 'due-soon' ? (W.isAutopay(x.i) ? 'auto' : 'soon') : st === 'upcoming' ? (W.isAutopay(x.i) ? 'auto' : 'upcoming') : st; const L = { overdue: 'Overdue', soon: 'Due within 7 days', partial: 'Partly paid', upcoming: 'Upcoming', auto: 'Auto-pay, not yet drafted', paid: 'Paid', skipped: 'Skipped' }; return [k, L[k], k === 'overdue' ? 'over' : k === 'paid' ? 'paid' : '']; },
+      status: x => { const st = x.s.status; const k = st.startsWith('overdue') ? 'overdue' : st === 'due-soon' ? (W.isAutopay(x.i) ? 'auto' : 'soon') : st === 'upcoming' ? (W.isAutopay(x.i) ? 'auto' : 'upcoming') : st; const L = { overdue: 'Late', soon: 'Due within 7 days', partial: 'Partly paid', upcoming: 'Upcoming', auto: 'Auto-pay, not yet drafted', paid: 'Paid', skipped: 'Skipped' }; return [k, L[k], k === 'overdue' ? 'over' : k === 'paid' ? 'paid' : '']; },
       category: x => [x.i.category, W.catName(x.i.category), ''],
       paycheck: x => { const pc = W.paycheckFor(x.i); return pc ? [pc.date + pc.incomeId, W.dateLabel(pc.date) + ' paycheck', ''] : ['zz', 'No paycheck assigned', '']; },
     }[group] || (x => ['all', 'All bills', '']);
@@ -949,6 +961,7 @@
     </div>`;
   }
   function mountBillForm(form) {
+    form.dataset.anchor = form.anchor.value;
     if (form.remMode) { const rs = () => { const box = $('.rem-custom', form); if (box) box.style.display = form.remMode.value === 'custom' ? '' : 'none'; }; form.remMode.addEventListener('change', rs); rs(); }
     const freq = form.frequency; const sync = () => { $$('.custom-only', form).forEach(e => e.style.display = freq.value === 'custom' ? '' : 'none'); };
     freq.addEventListener('change', sync); sync();
@@ -991,8 +1004,18 @@
     const anchor = eom && /^\d{4}-\d{2}$/.test(f.eomMonth || '') ? W.monthEnd(f.eomMonth) : needDate(f.anchor, 'due date');
     return { name: f.name, amountCents: needMoney(f.amount, 'amount'), anchor: eom ? W.monthEnd(W.monthOf(anchor)) : anchor, frequency: f.frequency, interval: Math.max(1, parseInt(f.interval, 10) || 1), unit: f.unit, category: f.category, accountId: f.source, method: f.method || '', debtId: f.debtId || null, payFrom: f.payFrom || 'auto', subscription: !!f.sub, autopay: !!f.autopay, eom: eom, payByDay: MONTHLY_FREQ(f) && !f.autopay && /^\d{4}-\d{2}-\d{2}$/.test(f.payByDate || '') ? +f.payByDate.slice(8, 10) : null, notes: f.notes || '', reminder: f.scope === 'this' ? undefined : readBillReminder(f) };
   }
-  function addBill(anchor) {
-    modal({ title: 'Add bill', body: billForm({ mode: 'add', anchor }), submit: 'Add bill', onMount: mountBillForm, onSubmit: f => { const d = readBillForm(f); W.addTemplate(d); W.ensureGenerated(W.addMonthKey(ui.month > curMonth() ? ui.month : curMonth(), 1)); toast(d.name + ' added'); refresh(); } });
+  // The form shows the next due date, which isn't always the date the schedule counts from (a bill due the 31st
+  // shows Feb 28). Pass a date on only when you changed it or how often the bill repeats; otherwise saving a new
+  // name or amount would restart the schedule there and drop the unpaid bill before it.
+  function keepSchedule(form, d) {
+    const was = n => { const el = form.elements[n]; return el.tagName === 'SELECT' ? [...el.options].find(o => o.defaultSelected) || el.options[0] : el; };
+    const same = form.anchor.value === form.dataset.anchor && was('frequency').value === d.frequency
+      && (d.frequency !== 'custom' || (String(d.interval) === (form.interval.defaultValue || '1') && was('unit').value === d.unit)) && form.eom.defaultChecked === d.eom;
+    if (same) delete d.anchor;
+    return d;
+  }
+  function addBill(anchor, preset) {
+    modal({ title: 'Add bill', body: billForm({ mode: 'add', anchor }), submit: 'Add bill', onMount: f => { const p = preset || {}; if (p.name) f.elements.name.value = p.name; if (p.amountCents) f.amount.value = moneyVal(p.amountCents); ['frequency', 'category'].forEach(k => { if (p[k]) f[k].value = p[k]; }); mountBillForm(f); }, onSubmit: f => { const d = readBillForm(f); W.addTemplate(d); W.ensureGenerated(W.addMonthKey(ui.month > curMonth() ? ui.month : curMonth(), 1)); toast(d.name + ' added'); refresh(); } });
   }
   // edit-bill footer with a Delete button (bills that aren't already deleted)
   const delFooter = t => `${t && !t.deleted ? `<button type="button" class="btn danger" id="delBill" style="margin-right:auto">${ic('trash')}Delete</button>` : ''}<button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">Save</button>`;
@@ -1001,13 +1024,14 @@
     const i = W.D.instances[instId]; const t = W.D.templates[i.templateId];
     modal({
       title: 'Edit ' + esc(i.name), body: billForm({ mode: 'edit', t, inst: i }), footer: delFooter(t), onMount: (f, close) => { mountBillForm(f); bindDel(f, close, t); },
-      onSubmit: f => {
+      onSubmit: (f, form) => {
         const d = readBillForm(f);
+        if (f.scope !== 'this') keepSchedule(form, d);
         if (f.scope === 'this' || !t || t.deleted) {
           W.updateTemplate(i.templateId, { name: d.name, amountCents: d.amountCents, anchor: d.anchor, category: d.category, accountId: d.accountId, method: d.method, notes: d.notes }, { mode: 'this', instanceId: i.id });
           toast('Updated for ' + W.monthLabel(W.monthOf(i.periodKey)) + ' only');
         }
-        else { const r = W.updateTemplate(t.id, d, { mode: 'future', fromMonth: W.monthOf(i.periodKey) }); toast('Updated from ' + W.monthLabel(W.monthOf(i.periodKey)) + ' on' + (r.changed ? '' : '')); }
+        else { const r = W.updateTemplate(t.id, d, { mode: 'future', fromMonth: W.monthOf(i.periodKey), fromDate: i.periodKey }); toast('Updated from ' + W.monthLabel(W.monthOf(i.periodKey)) + ' on' + (r.changed ? '' : '')); }
         refresh();
       },
     });
@@ -1016,7 +1040,7 @@
     const t = W.D.templates[id];
     modal({
       title: 'Edit ' + esc(t.name), body: `<div class="callout blue small" style="margin-bottom:12px">${ic('clock')}<div>Changes apply from <b>${W.monthLabel(curMonth())}</b> on. Earlier months and payments you've already made keep their amounts.</div></div>` + billForm({ mode: 'tpl', t }), footer: delFooter(t), onMount: (f, close) => { mountBillForm(f); bindDel(f, close, t); },
-      onSubmit: f => { const d = readBillForm(f); W.updateTemplate(id, d, { mode: 'future', fromMonth: curMonth() }); toast(t.name + ' updated'); refresh(); },
+      onSubmit: (f, form) => { const shown = form.dataset.anchor; const d = keepSchedule(form, readBillForm(f)); W.updateTemplate(id, d, { mode: 'future', fromMonth: curMonth(), fromDate: shown }); toast(t.name + ' updated'); refresh(); },
     });
   }
   function paymentModal(instId) {
@@ -1333,6 +1357,13 @@
         </aside>
       </div>`;
   }
+  // save a new expense, asking first when the same amount was already paid on a bill that day
+  function saveExpense(d, close) {
+    const go2 = () => { W.addExpense(d); toast('Expense added'); refresh(); };
+    const dup = W.findDuplicatePayment(d.amountCents, d.date);
+    if (dup && dup.length) { confirmBox('Possible duplicate', `You already recorded a <b>${fmt(d.amountCents)}</b> payment for <b>${esc(dup[0].i ? dup[0].i.name : 'a bill')}</b> on ${W.dateLabel(dup[0].p.date)}. Add this expense anyway?`, 'Add anyway').then(ok => { if (ok) { go2(); close(); } }); return false; }
+    go2(); return true;
+  }
   function expenseModal(id, preset) {
     const e = id ? W.D.expenses[id] : null; preset = preset || {};
     let receiptData = e && e.receiptId ? (W.D.receipts[e.receiptId] || {}).dataUrl : null;
@@ -1340,11 +1371,11 @@
     modal({
       title: e ? 'Edit expense' : 'Add expense', submit: e ? 'Save' : 'Add expense',
       body: `<div class="form-grid">
-        ${field('Amount', moneyInput('amount', e ? e.amountCents : null, 'autofocus'))}
+        ${field('Amount', moneyInput('amount', e ? e.amountCents : preset.amountCents || null, 'autofocus'))}
         ${field('Date', `<input class="input" type="date" name="date" value="${e ? e.date : preset.date || today()}">`)}
         ${field('Category', `<select class="input" name="category">${catOptions(e ? e.category : preset.category || 'cat_groceries')}</select><button type="button" class="btn sm ghost" style="margin-top:4px" id="newCat">${ic('plus')}New category</button>`)}
-        ${field('Paid with', `<select class="input" name="source">${sourceOptions(e ? e.sourceId : W.defaultAccountId())}</select>`)}
-        ${field('Description', `<input class="input" name="description" value="${esc(e ? e.description : '')}" placeholder="Walmart, Shell, …">`, 'full')}
+        ${field('Paid with', `<select class="input" name="source">${sourceOptions(e ? e.sourceId : preset.source || W.defaultAccountId())}</select>`)}
+        ${field('Description', `<input class="input" name="description" value="${esc(e ? e.description : preset.description || '')}" placeholder="Walmart, Shell, …">`, 'full')}
         ${field('Notes', `<input class="input" name="notes" value="${esc(e ? e.notes : '')}">`, 'full')}
         <div class="full"><span class="small muted" style="font-weight:650">Receipt</span><div class="row" style="margin-top:6px"><img id="rcPrev" class="receipt-thumb" ${safeImg(receiptData) ? `src="${safeImg(receiptData)}"` : 'style="display:none"'}><label class="btn sm">${ic('upload')}${receiptData ? 'Replace' : 'Attach photo'}<input type="file" accept="image/*" id="rcFile" hidden></label>${receiptData ? '<button type="button" class="btn sm ghost" id="rcRm">Remove</button>' : ''}</div></div>
         ${!e && unpaid.length ? `<div class="full callout blue small">${ic('alert')}<div class="grow">Is this a bill payment? Mark the bill paid instead, so it isn't counted twice.<select class="input" name="asBill" style="margin-top:8px"><option value="">No, it's a regular expense</option>${unpaid.map(i => opt(i.id, i.name + ' · ' + W.shortDate(i.dueDate) + ' · ' + fmt(W.instStatus(i).remaining))).join('')}</select></div></div>` : ''}
@@ -1438,6 +1469,7 @@
       payoff = `<div class="debt-payoff" id="debtPayoff">${planHtml}</div>`;
     }
     return `<div class="topbar"><div><h1>Debt</h1><div class="sub">What you owe, what it costs each month, and the fastest way out.</div></div><button class="btn primary" data-act="addDebt">${ic('plus')}Add a debt</button></div>
+      ${planPart(() => window.WTRoadUI.renderDebtRoad(isPro()), 'Debt-free date')}
       <div class="figures" style="--n:4">
         ${fig('Total owed', fmt(total), open.length + ' open account' + (open.length === 1 ? '' : 's'))}
         ${fig('Minimums', fmt(mins) + '<span class="unit">/mo</span>', 'about ' + fmt(monthlyInterest) + ' of it is interest')}
@@ -1460,17 +1492,54 @@
     const pi = W.debtPI ? W.debtPI(d) : (d.minCents || 0), escrow = W.debtEscrow ? W.debtEscrow(d) : 0;
     const one = W.simulatePayoff([{ id: d.id, name: d.name, balanceCents: bal, aprCenti: d.aprCenti, minCents: pi }], 0, 'minimum');
     const plus = W.simulatePayoff([{ id: d.id, name: d.name, balanceCents: bal, aprCenti: d.aprCenti, minCents: pi }], 5000, 'avalanche');
-    const bills = W.list('templates').filter(t => t.debtId === d.id && !t.deleted);
+    const noBill = debtsWithoutBill().some(x => x.id === d.id);
     const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
     const payoff = bal <= 0 ? '<span class="pos">Paid off</span>' : one.months ? `${W.monthLabel(W.addMonthKey(curMonth(), one.months), true)}<div class="tiny faint">${fmt(one.totalInterest)} interest${plus.months && one.months - plus.months > 0 ? ` · +${fmt0(5000)}/mo saves ${fmt(one.totalInterest - plus.totalInterest)}` : ''}</div>` : '<span class="neg">Minimum doesn\'t cover interest</span>';
     return `<div class="debt-row ${d.closed ? 'closed' : ''}" data-debt="${d.id}">
-      <div class="d-name"><b>${esc(d.name)}</b><div class="tiny muted">${esc(DEBT_TYPES[d.type] || d.type)} · ${esc(W.pctStr(d.aprCenti || 0))} APR · due the ${esc(ord(+d.dueDay || 1))}${bills.length ? '' : ' · <span class="warn">no linked bill</span>'}</div></div>
+      <div class="d-name"><b>${esc(d.name)}</b><div class="tiny muted">${esc(DEBT_TYPES[d.type] || d.type)} · ${esc(W.pctStr(d.aprCenti || 0))} APR · due the ${esc(ord(+d.dueDay || 1))}${noBill ? ' · <span class="warn">payment not in Bills</span>' : ''}</div>${noBill ? `<button type="button" class="btn sm d-link" data-act="debtBill" data-id="${d.id}">Add payment to Bills</button>` : ''}</div>
       <div class="d-bal r num"><b>${fmt(bal)}</b></div>
       <div class="d-min r num">${fmt(d.minCents || 0)}<span class="tiny faint m-lbl"> min</span>${escrow ? `<div class="tiny faint">incl. ${fmt(escrow)} escrow</div>` : ''}</div>
       <div class="d-util">${util != null ? `<div class="util"><span class="progress thin ${util > 70 ? 'over' : util > 30 ? 'warn' : ''}"><i style="width:${Math.min(100, util)}%"></i></span><span class="num tiny ${util > 70 ? 'neg' : ''}">${util}%</span></div>` : '<span class="faint tiny">—</span>'}</div>
       <div class="d-pay small">${payoff}</div>
       <div class="d-act"><button class="btn sm" data-act="debtPay" data-id="${d.id}" title="Make an extra payment">Pay extra</button><button class="btn sm icon ghost" data-act="debtMenu" data-id="${d.id}" aria-label="More for ${esc(d.name)}">${ic('dots')}</button></div>
     </div>`;
+  }
+  // Debts still owed whose monthly payment is in no bill: Bills, paychecks and the forecast can't see that payment.
+  const liveBill = t => !t.deleted && t.status !== 'cancelled';
+  const debtsWithoutBill = () => W.debts().filter(d => !d.closed && d.minCents > 0 && W.debtBalance(d.id) > 0 && !W.list('templates').some(t => t.debtId === d.id && liveBill(t)));
+  const debtBillCat = type => type === 'credit_card' ? 'cat_credit_cards' : type === 'mortgage' ? (W.D.categories.cat_mortgage ? 'cat_mortgage' : 'cat_housing') : 'cat_loans';
+  function debtBillNote() {
+    const l = debtsWithoutBill(); if (!l.length) return '';
+    const sum = fmt(l.reduce((a, d) => a + d.minCents, 0));
+    return `<div class="callout debt-note">${ic('alert')}<div>${l.length === 1 ? `Your ${sum} monthly payment for <b>${esc(l[0].name)}</b> isn't in your bills, so it isn't counted here.` : `Payments for ${l.length} debts (${sum} a month) aren't in your bills, so they aren't counted here.`} ${l.length === 1 ? `<button type="button" class="link" data-act="debtBill" data-id="${l[0].id}">Add it</button>` : '<a class="link" href="#/debts">Add them on the Debt page</a>'}</div></div>`;
+  }
+  // Put a debt's payment in Bills: a new monthly bill, or a bill that's already there and just isn't connected to the debt
+  function debtBillModal(id) {
+    const d = W.D.debts[id]; if (!d) return;
+    const due = W.dateInMonthClamped(curMonth(), +d.dueDay || 1), first = due >= today() ? due : W.dateInMonthClamped(W.addMonthKey(curMonth(), 1), +d.dueDay || 1);
+    const loose = W.list('templates').filter(t => liveBill(t) && !t.debtId);
+    const words = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(), dn = words(d.name);
+    const match = dn && loose.find(t => { const n = words(t.name); return n && ((' ' + n + ' ').includes(' ' + dn + ' ') || (' ' + dn + ' ').includes(' ' + n + ' ')); });
+    modal({
+      title: 'Add ' + esc(d.name) + ' to Bills', submit: 'Save',
+      body: `<div class="form-grid">
+        ${loose.length ? field('Which bill?', `<select class="input" name="bill">${opt('', 'Make a new monthly bill', match ? match.id : '')}${loose.map(t => opt(t.id, 'Already there: ' + t.name, match ? match.id : '')).join('')}</select>`, 'full') : ''}
+        ${field('Monthly payment', moneyInput('amount', d.minCents), 'new-only')}
+        ${field('First due date', `<input class="input" type="date" name="date" value="${first}">`, 'new-only')}
+      </div><p class="tiny muted" data-help></p>`,
+      onMount: f => {
+        const sel = f.elements.bill, sync = () => { const old = sel && sel.value; $$('.new-only', f).forEach(el => { el.style.display = old ? 'none' : ''; }); f.querySelector('[data-help]').textContent = old ? 'The bill keeps its amount and dates. Paying it will lower what you owe on ' + d.name + '.' : 'It repeats every month in Bills, and paying it lowers what you owe on ' + d.name + '.'; };
+        if (sel) sel.addEventListener('change', sync); sync();
+      },
+      onSubmit: f => {
+        if (f.bill) W.updateTemplate(f.bill, { debtId: id }, { mode: 'future', fromMonth: curMonth() });
+        else {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) throw new UserError('Pick a date');
+          W.addTemplate({ name: d.name, amountCents: needMoney(f.amount, 'amount'), anchor: f.date, frequency: 'monthly', category: debtBillCat(d.type), debtId: id });
+        }
+        toast(d.name + ' is in your bills'); refresh();
+      },
+    });
   }
   function debtModal(id) {
     const d = id ? W.D.debts[id] : null;
@@ -1513,7 +1582,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
         if (d) { data.closed = !!f.closed; W.updateDebt(id, data); }
         else {
           const nd = W.addDebt(Object.assign(data, { startBalanceCents: needMoney(f.balance || '0', 'balance', true), startDate: today() }));
-          if (f.mkBill && data.minCents > 0) { const mk = W.dateInMonthClamped(curMonth(), data.dueDay); W.addTemplate({ name: data.name, amountCents: data.minCents, anchor: mk >= today() ? mk : W.addMonthsClamp(mk, 1), frequency: 'monthly', category: data.type === 'credit_card' ? 'cat_credit_cards' : data.type === 'mortgage' ? (W.D.categories.cat_mortgage ? 'cat_mortgage' : 'cat_housing') : 'cat_loans', debtId: nd.id }); }
+          if (f.mkBill && data.minCents > 0) { const mk = W.dateInMonthClamped(curMonth(), data.dueDay); W.addTemplate({ name: data.name, amountCents: data.minCents, anchor: mk >= today() ? mk : W.addMonthsClamp(mk, 1), frequency: 'monthly', category: debtBillCat(data.type), debtId: nd.id }); }
         }
         toast('Saved'); refresh();
       },
@@ -2454,9 +2523,9 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     return `<div class="topbar"><div><h1>Calendar</h1><div class="sub">Tap a day to pay or add bills. Drag a bill to another day to move it for this month only.</div></div>${monthSel('calMonth', mk)}</div>
       <div class="cal-sum">
         <span><b class="num">${fmt(sm.paid)}</b> paid of ${fmt(sm.total)}</span>
-        ${sm.overdue ? `<span class="neg"><b class="num">${fmt(sm.overdue)}</b> overdue</span>` : ''}
+        ${sm.overdue ? `<span class="neg"><b class="num">${fmt(sm.overdue)}</b> late</span>` : ''}
         <span>${mpcs.length ? `Paydays ${mpcs.map(p => W.shortDate(p.date)).join(', ')}` : 'No paydays this month'}</span>
-        <span class="cal-legend" aria-hidden="true"><i class="lg due"></i>Due <i class="lg paid"></i>Paid <i class="lg partial"></i>Partly paid <i class="lg over"></i>Overdue <i class="lg pay"></i>Payday</span>
+        <span class="cal-legend" aria-hidden="true"><i class="lg due"></i>Due <i class="lg paid"></i>Paid <i class="lg partial"></i>Partly paid <i class="lg over"></i>Late <i class="lg pay"></i>Payday</span>
       </div>
       <div class="cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="dow">${d}</div>`).join('')}${cells}</div>`;
   }
@@ -3198,7 +3267,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     const pro = W.remindersPro(); const days = r.daysBefore || [];
     return srow('Remind me', pro ? 'Bills can also have their own reminders: edit a bill and open Reminders.' : '', `<div class="row wrap" style="gap:6px 14px">${remDayOpts(pro).map(d => `<label class="check small"><input type="checkbox" data-act-change="remDay" data-d="${d}" ${days.includes(d) ? 'checked' : ''}> ${REM_DAY_LABEL(d)}</label>`).join('')}</div>`) +
       srow('At', '', remTimeSelect('', r.hour, r.minute, pro, 'data-act-change="remTime"')) +
-      srow('Overdue bills', pro ? 'A reminder every day, for up to 2 weeks, until the bill is paid.' : 'Daily reminders for overdue bills, custom times and per-bill reminders.',
+      srow('Late bills', pro ? 'A reminder every day, for up to 2 weeks, until the bill is paid.' : 'Daily reminders for late bills, custom times and per-bill reminders.',
         pro ? `<label class="switch"><input type="checkbox" data-act-change="remOverdue" ${r.overdueDaily ? 'checked' : ''} aria-label="Remind daily while overdue"><span></span></label>` : proTag());
   }
   // bill form: Reminders (template-level, so hidden for "only this month" edits)
@@ -3335,6 +3404,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     deleteExpense: async d => { const e = W.D.expenses[d.id]; if (await confirmBox('Delete expense?', `${esc(e.description || W.catName(e.category))} · ${fmt(e.amountCents)} on ${W.dateLabel(e.date)}${e.sourceId && e.sourceId.startsWith('debt:') ? '. The charge is also removed from the card balance.' : ''}`, 'Delete', true)) { W.deleteExpense(d.id); toast('Expense deleted'); refresh(); } },
     viewReceipt: d => { const r = W.D.receipts[d.id]; const src = r && safeImg(r.dataUrl); if (src) modal({ title: 'Receipt', footer: false, body: `<img src="${src}" style="width:100%;border-radius:12px" alt="Receipt">` }); else toast('This receipt image is missing or damaged', { error: true }); },
     addDebt: () => debtModal(),
+    debtBill: d => debtBillModal(d.id),
     debtMenu: (d, el) => menu(el, [{ label: 'Edit', icon: 'edit', run: () => debtModal(d.id) }, { label: 'Extra payment', icon: 'cash', run: () => debtTxnModal(d.id, 'pay') }, { label: 'Add charge / purchase', icon: 'plus', run: () => debtTxnModal(d.id, 'charge') }, { label: 'Update balance from statement', icon: 'edit', run: () => debtTxnModal(d.id, 'balance') }, { label: 'History', icon: 'list', run: () => debtHistory(d.id) }, '-', { label: 'Remove debt', icon: 'trash', danger: true, run: async () => { if (await confirmBox('Remove debt?', 'It is hidden from totals. Bills and payments are kept.', 'Remove', true)) { W.updateDebt(d.id, { deleted: true }); refresh(); } } }]),
     debtPay: d => debtTxnModal(d.id, 'pay'), debtCharge: d => debtTxnModal(d.id, 'charge'), debtBalance: d => debtTxnModal(d.id, 'balance'), debtHistory: d => debtHistory(d.id),
     voidDebtTxn: async d => { if (await confirmBox('Void this entry?', 'It stays in history but stops affecting the balance.', 'Void', true)) { const x = W.D.debtTxns[d.id]; x.voided = true; W.save('debtTxns', x); closeAllModals(); refresh(); } },
@@ -3428,7 +3498,8 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     sbEss: d => sbSetEss(d.id, d.v === '1'),
     sbEssReset: () => sbSetEss(null, null),
     logout: () => logOut(),
-    quickAdd: (d, el) => menu(el, [{ label: 'Add expense', icon: 'cash', run: () => expenseModal() }, { label: 'Add bill', icon: 'bills', run: () => addBill() }, { label: 'Bonus / extra income', icon: 'wallet', run: () => extraIncomeModal() }, { label: 'Transfer / savings', icon: 'move', run: () => transferModal() }]),
+    quickAdd: () => window.WTRoadUI.addSheet(ui.route === 'bills' || ui.route === 'calendar' ? 'bill' : 'purchase'),
+    payPart: d => paymentModal(d.id), moveDue: d => moveDateModal(d.id),
   };
   const CHANGE = {
     movePc: (el) => { W.assignInstance(el.dataset.id, el.value); toast('Moved to the ' + W.shortDate(el.value.split('|')[1]) + ' paycheck'); refresh(); },
@@ -3646,12 +3717,20 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
     const dark = t === 'dark' || ((t === 'system' || t === 'seasonal' || t === 'random') && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const TH = window.WTThemes; const p = TH ? TH.effective(pal, t || 'system', TH.themesPro()) : 'default';
     if (p !== 'default') document.documentElement.setAttribute('data-palette', p); else document.documentElement.removeAttribute('data-palette');
-    const bar = (p !== 'default' && TH.barColor(p, dark)) || (dark ? '#13161c' : t === 'blue' ? '#e6eef8' : '#fdfdfb');
-    let m = $('meta[name=theme-color]'); if (m) m.setAttribute('content', bar);
+    const bar = (p !== 'default' && TH.barColor(p, dark)) || (dark ? '#11161d' : t === 'blue' ? '#e6eef8' : '#ffffff');
+    applyThemeValue.bar = bar;
     if (Bridge && typeof Bridge.setSystemBars === 'function') { try { Bridge.setSystemBars(bar, !!dark); } catch (e) { /* older app */ } }
+    paintBars();
+  }
+  // the area behind the phone's clock continues the Ahead header; on every other page it matches the page
+  function paintBars() {
+    const hd = $('#main > .hd'), m = $('meta[name=theme-color]'); let c = applyThemeValue.bar || '#ffffff', light = false;
+    if (hd) { const x = getComputedStyle(hd), rgb = v => (v.match(/[\d.]+/g) || []).slice(0, 3).map(Number), bg = rgb(x.backgroundColor), k = /^color\(/.test(x.backgroundColor) ? 255 : 1; if (bg.length === 3) { c = '#' + bg.map(n => Math.round(n * k).toString(16).padStart(2, '0')).join(''); light = true; } }
+    if (m) m.setAttribute('content', c);
+    if (Bridge && typeof Bridge.setStatusBar === 'function') { try { Bridge.setStatusBar(hd ? c : '', light); } catch (e) { /* older app */ } }
   }
 
-  const VIEWS = { dashboard: viewDashboard, bills: viewBills, paychecks: viewPaychecks, calendar: viewCalendar, expenses: viewExpenses, debts: viewDebts, smart: viewSmart, progress: viewProgress, goals: viewGoals, reports: viewReports, history: viewHistory, settings: viewSettings };
+  const VIEWS = { dashboard: viewDashboard, forecast: viewForecast, bills: viewBills, paychecks: viewPaychecks, calendar: viewCalendar, expenses: viewExpenses, debts: viewDebts, smart: viewSmart, progress: viewProgress, goals: viewGoals, reports: viewReports, history: viewHistory, settings: viewSettings };
   const AFTER = { calendar: calendarAfter };
 
 
@@ -4136,7 +4215,7 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
       let lastGreet = greeting();
       setInterval(() => { const g = greeting(); if (g !== lastGreet) { lastGreet = g; if (ui.route === 'dashboard' && document.visibilityState === 'visible') refresh(); } else if (render.day && render.day !== today() && document.visibilityState === 'visible' && !document.querySelector('.overlay')) refresh(); }, 60000);
       let lastDay = today();
-      setInterval(() => { if (today() !== lastDay && document.visibilityState === 'visible') { lastDay = today(); W.runMaintenance(); refresh(); } }, 60000);
+      setInterval(() => { if (today() !== lastDay && document.visibilityState === 'visible') { const was = lastDay.slice(0, 7); lastDay = today(); if (was !== curMonth()) ['month', 'calMonth', 'repMonth'].forEach(k => { if (ui[k] === was) ui[k] = curMonth(); }); W.runMaintenance(); refresh(); } }, 60000);
       window.__wtReady = true;
     } catch (e) {
       console.error(e);
@@ -4162,6 +4241,8 @@ ${d ? field('New escrow starts on', `<input class="input" type="date" name="escr
   }
   window.WTApp = { refresh, ui };
   // helper bag for extension modules (read-only use; never mutate)
-  window.WTUI = { fmt, fmt0, esc, ic, sectionH, toast, refresh, modal, confirmBox, askText, field, opt, needMoney, ui, W, S, Bridge, go, today, curMonth };
+  window.WTUI = { fmt, fmt0, esc, ic, sectionH, toast, refresh, modal, confirmBox, askText, field, opt, needMoney, ui, W, S, Bridge, go, today, curMonth,
+    UserError, catOptions, sourceOptions, greeting, firstName: () => profile().first || '', saveExpense, pay: id => withUndoPay(id), act: (name, d) => A[name](d || {}),
+    expenseModal: preset => expenseModal(null, preset), addBill: preset => addBill(preset.date, preset) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
